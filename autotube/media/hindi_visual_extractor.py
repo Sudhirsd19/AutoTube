@@ -251,13 +251,116 @@ HINDI_VISUAL_CONCEPTS: List[Dict[str, Any]] = [
     },
     {
         "triggers": [
-            "खुदाई", "अवशेष", "पुरातत्व", "वैज्ञानिक खुदाई", "हड़प्पा", "सिंधु घाटी", "पिरामिड",
+            "खुदाई", "अवशेष", "पुरातत्व", "वैज्ञानिक खुदाई", "हड़प्पा", "सिंधु घाटी",
             "archaeological excavation", "excavation", "ancient artifacts", "ruins", "fossils"
         ],
         "subject": "archaeological excavation site with ancient stone artifacts",
         "search_queries": ["archaeological excavation site", "ancient artifacts discovery", "ancient stone ruins dramatic", "archaeologists examining artifacts"],
         "must_show": ["excavation site", "ancient stone relics", "archaeological discovery"],
         "avoid": ["modern skyscrapers", "office", "living room"],
+    },
+    # 3.1 EGYPTIAN PYRAMIDS, GIZA & ANCIENT EGYPT
+    {
+        "triggers": [
+            "पिरामिड", "मिस्र", "गीज़ा", "गीजा", "स्फ़िंक्स", "स्फिंक्स", "फ़राओ", "फराओ",
+            "pyramid", "egypt", "giza", "pharaoh", "sphinx", "khufu", "tutankhamun",
+            "great pyramid", "egyptian pyramid", "mummy", "nile"
+        ],
+        "subject": "ancient Great Pyramid of Giza in Egyptian desert",
+        "search_queries": [
+            "great pyramid giza",
+            "ancient egyptian pyramid",
+            "pyramids egypt desert",
+            "ancient egyptian architecture",
+            "giza pyramid interior",
+            "egyptian monument desert"
+        ],
+        "must_show": ["pyramid", "egypt desert", "ancient stone pyramid"],
+        "avoid": ["indian temple", "cambodia", "modern skyscrapers", "office", "swimming pool", "cartoon"],
+    },
+    # 3.2 ACOUSTIC RESONANCE, SOUND FREQUENCIES & VIBRATIONS
+    {
+        "triggers": [
+            "गूंज", "आवृत्ति", "ध्वनि तरंग", "ध्वनि", "रेजोनेंस", "कंपन", "हर्ट्ज", "तरंगें",
+            "acoustic resonance", "frequency", "sound waves", "vibration", "ultrasonic", "sound frequency", "acoustics"
+        ],
+        "subject": "acoustic resonance and sound frequencies in ancient stone chamber",
+        "search_queries": [
+            "sound frequency waves",
+            "pyramid interior chamber",
+            "acoustic resonance waves",
+            "ancient stone chamber",
+            "sound frequency spectrum",
+            "frequency vibration motion"
+        ],
+        "must_show": ["sound frequency visualization", "ancient stone chamber", "acoustic vibration"],
+        "avoid": ["rock concert", "musician guitar", "office", "party", "car", "modern laboratory"],
+    },
+    # 3.3 ANCIENT ROME & GREECE
+    {
+        "triggers": [
+            "रोम", "कोलोसियम", "यूनान", "एथेंस", "पार्थेनन", "ग्लैडीएटर",
+            "colosseum", "roman empire", "parthenon", "acropolis", "gladiator", "ancient rome", "ancient greece"
+        ],
+        "subject": "ancient Roman Colosseum and Greek Parthenon ruins",
+        "search_queries": [
+            "roman colosseum",
+            "ancient rome ruins",
+            "parthenon acropolis greece",
+            "ancient classical stone pillars",
+            "ancient roman architecture"
+        ],
+        "must_show": ["colosseum", "classical pillars", "ancient stone ruins"],
+        "avoid": ["modern cars", "office", "smartphone", "indian temple"],
+    },
+    # 3.4 MESOAMERICAN MAYA & AZTEC
+    {
+        "triggers": [
+            "माया सभ्यता", "माया", "एज़्टेक", "इंका", "माचू पिच्चू", "चिचेन इत्ज़ा",
+            "mayan", "aztec", "inca", "chichen itza", "machu picchu", "mayan pyramid"
+        ],
+        "subject": "ancient Mayan Aztec step pyramid ruins in lush jungle",
+        "search_queries": [
+            "mayan pyramid ruins",
+            "chichen itza pyramid",
+            "ancient mesoamerican ruins",
+            "machu picchu stone ruins"
+        ],
+        "must_show": ["step pyramid", "mesoamerican ancient stone", "jungle ruins"],
+        "avoid": ["egyptian desert", "modern office", "cars"],
+    },
+    # 3.5 DARK PSYCHOLOGY, SUBCONSCIOUS & MIND CONTROL
+    {
+        "triggers": [
+            "मनोविज्ञान", "माइंड कंट्रोल", "दिमाग की शक्ति", "सबकॉन्शियस", "अचेतन मन", "साइकोलॉजी", "बॉडी लैंग्वेज",
+            "dark psychology", "body language", "manipulation", "subconscious mind", "psychological trick", "eye contact"
+        ],
+        "subject": "human psychology subconscious mind and glowing neural network",
+        "search_queries": [
+            "human brain glowing",
+            "human subconscious mind",
+            "neural network animation",
+            "dark psychology silhouette",
+            "brain synapses firing"
+        ],
+        "must_show": ["brain neural network", "subconscious mind abstract", "glowing synapses"],
+        "avoid": ["hospital surgery", "doctor cartoon", "pharmacy", "messy desk"],
+    },
+    # 3.6 SIMULATION THEORY & MATRIX GLITCH
+    {
+        "triggers": [
+            "सिमुलेशन", "मैट्रिक्स", "ग्लिच", "मायाजाल", "कंप्यूटर प्रोग्राम", "डिजिटल दुनिया",
+            "simulation theory", "matrix glitch", "digital reality", "glitch in reality", "simulation glitch"
+        ],
+        "subject": "matrix digital simulation code and reality glitch abstract",
+        "search_queries": [
+            "matrix digital code",
+            "cyberpunk reality glitch",
+            "digital simulation abstract",
+            "holographic matrix glitch"
+        ],
+        "must_show": ["matrix code green", "digital reality glitch", "cybernetic abstract"],
+        "avoid": ["sunny beach", "nature forest", "farm animals"],
     },
     {
         "triggers": [
@@ -511,6 +614,13 @@ STRICT ACCURACY RULES:
 - HERITAGE & TEMPLES RULE: If the topic or narration mentions an ancient temple, historical monument, or sacred site (e.g. Kailasa, Lepakshi, Ram Setu, Iron Pillar, Dwarka, Konark, Ellora, Ajanta, Hampi, temples, ancient architecture, archaeology):
   Visuals MUST STRICTLY feature ancient stone temples, majestic carvings, stone pillars, aerial monument views, or archaeological relics.
   NEVER EVER generate modern science laboratories, scientists in lab coats, test tubes, or microscopes, EVEN IF the narration mentions "वैज्ञानिक" (scientists), "रिसर्च" (research), or "जांच" (investigation)! That is just rhetorical narrator speech!
+- EGYPT & PYRAMIDS RULE: If the topic or narration mentions Egyptian pyramids, Giza, Sphinx, Pharaoh, ancient resonance, acoustic frequencies in monuments:
+  Visuals MUST strictly feature the Great Pyramid of Giza, Egyptian desert pyramids, stone chambers, or sound frequency visualizations.
+  NEVER generate Indian Hindu temples or Cambodian Khmer ruins!
+- PSYCHOLOGY & MIND RULE: If about psychology, mind control, body language, subconscious:
+  Visuals MUST feature glowing human brain neural network, subconscious mind abstract, dark psychology silhouette, or brain synapses firing!
+- SIMULATION & MATRIX RULE: If about simulation theory, matrix glitch, reality glitch:
+  Visuals MUST feature matrix digital code, digital reality glitches, or cyberpunk holographic matrix!
 - SPACE & COSMIC RULE: If the topic is about space, universe, black holes, rogue planets, stars:
   Visuals MUST depict the actual cosmic phenomenon (black hole accretion disk, planet surface, nebula, supernova, spinning galaxy).
   NEVER show a person on Earth looking through a telescope or standing in an observatory dome!
@@ -572,7 +682,13 @@ Return JSON only:
     # -------------------------------------------------------------
     # STEP 2: Semantic dictionary fallback (Only when AI is unavailable, requiring meaningful phrases)
     # -------------------------------------------------------------
-    is_temple_or_history_topic = any(
+    is_pyramid_or_egypt_topic = any(
+        k in combined_lower for k in (
+            "पिरामिड", "मिस्र", "गीज़ा", "गीजा", "स्फ़िंक्स", "स्फिंक्स", "फ़राओ", "फराओ",
+            "pyramid", "egypt", "giza", "pharaoh", "sphinx", "khufu", "tutankhamun", "nefertiti"
+        )
+    )
+    is_temple_or_history_topic = (not is_pyramid_or_egypt_topic) and any(
         k in combined_lower for k in (
             "मंदिर", "temple", "mandir", "kailasa", "कैलाश", "lepakshi", "लेपाक्षी",
             "ram setu", "राम सेतु", "dwarka", "द्वारका", "pillar", "स्तंभ", "khambha",
@@ -593,9 +709,11 @@ Return JSON only:
         triggers = concept.get("triggers", [])
         meaningful_triggers = [t for t in triggers if len(t) >= 4 or " " in t]
         if any(trig in raw_text.lower() for trig in meaningful_triggers):
+            raw_qs = list(concept["search_queries"])
+            rotated_qs = [raw_qs[(scene_idx + i) % len(raw_qs)] for i in range(len(raw_qs))]
             return {
                 "subject": concept["subject"],
-                "search_queries": list(concept["search_queries"]),
+                "search_queries": rotated_qs,
                 "must_show": list(concept["must_show"]),
                 "avoid": list(concept["avoid"]),
                 "visual_description": f"Cinematic visual depicting {concept['subject']}",
@@ -611,9 +729,12 @@ Return JSON only:
 
         triggers = concept.get("triggers", [])
         if any(trig in combined_lower for trig in triggers):
+            raw_qs = list(concept["search_queries"])
+            # Ensure each scene gets a distinct query order & angle rather than repeating identically
+            rotated_qs = [raw_qs[(scene_idx + i) % len(raw_qs)] for i in range(len(raw_qs))]
             return {
                 "subject": concept["subject"],
-                "search_queries": list(concept["search_queries"]),
+                "search_queries": rotated_qs,
                 "must_show": list(concept["must_show"]),
                 "avoid": list(concept["avoid"]),
                 "visual_description": f"Cinematic visual depicting {concept['subject']}",
@@ -646,7 +767,15 @@ Return JSON only:
         }
 
     # General High-Quality Cinematic Fallback (Strictly Respecting Genre)
-    if is_temple_or_history_topic:
+    if is_pyramid_or_egypt_topic:
+        pyramid_styles = [
+            ("ancient Great Pyramid of Giza exterior in desert", ["great pyramid giza", "ancient egyptian pyramid", "pyramids egypt desert", "giza desert monument"]),
+            ("ancient stone pyramid acoustic resonance chamber interior", ["pyramid interior chamber", "ancient stone chamber", "sound frequency waves", "acoustic stone resonance"]),
+            ("hieroglyphic carvings and ancient Egyptian relics", ["ancient egyptian hieroglyphics", "ancient egypt carvings stone", "egyptian relics discovery", "ancient stone monument"]),
+            ("majestic Great Pyramid under deep starlit night sky", ["pyramids night sky stars", "ancient pyramid dramatic", "giza pyramids night", "ancient monument cinematic"]),
+        ]
+        chosen = pyramid_styles[scene_idx % len(pyramid_styles)]
+    elif is_temple_or_history_topic:
         chosen = ("ancient Indian stone temple ruins", ["ancient indian temple", "ancient stone temple carvings", "stone temple architecture", "ancient archaeological site"])
     elif any(k in combined_lower for k in ("space", "antariksh", "अंतरिक्ष", "black hole", "galaxy", "universe", "planet", "stars", "cosmos")):
         chosen = ("deep space galaxy cosmos", ["deep space galaxy", "cosmic stars galaxy", "outer space nebula", "glowing stars cosmos"])

@@ -755,8 +755,12 @@ Output STRICT JSON with these keys:
             return f"{' '.join(eng_words[:2])} cinematic"
 
         # Intelligent topic-genre fallbacks when text is purely Devanagari Hindi
+        is_comedy_genre = any(k in t_lower or k in s_lower for k in (
+            "comedy", "latent", "samay", "standup", "stand-up", "roast", "talent", "show",
+            "हंसी", "मजाक", "कॉमेडी", "स्टेज", "जोक", "कंटेस्टेंट", "जज", "ऑडियंस"
+        ))
         is_space_genre = any(k in t_lower or k in s_lower for k in ("space", "antariksh", "अंतरिक्ष", "black hole", "galaxy", "universe", "planet", "stars", "cosmos", "solar system", "brahmand", "ब्रह्मांड", "telescope", "beacon", "singularity"))
-        is_ancient_history = (not is_space_genre) and any(k in t_lower or k in s_lower for k in (
+        is_ancient_history = (not is_space_genre) and (not is_comedy_genre) and any(k in t_lower or k in s_lower for k in (
             "mahabharat", "महाभारत", "ramayan", "रामायण", "kurukshetra", "कुरुक्षेत्र", "temple", "mandir", "मंदिर",
             "itihas", "इतिहास", "prachin", "प्राचीन", "purana", "पुराण", "dwarka", "द्वारका", "kailasa", "कैलाश",
             "archaeol", "vastu", "वास्तु", "shastra", "शास्त्र", "ashoka", "अशोक", "harappa", "हड़प्पा", "vedic", "वैदिक", "ved", "वेद", "bharat", "भारत"
@@ -764,6 +768,14 @@ Output STRICT JSON with these keys:
         is_ocean_genre = any(k in t_lower or k in s_lower for k in ("ocean", "samundar", "समुद्र", "sea", "trench", "underwater", "abyss"))
         is_mind_genre = any(k in t_lower or k in s_lower for k in ("brain", "dimag", "दिमाग", "psychology", "mind", "soch"))
 
+        if is_comedy_genre:
+            comedy_fallbacks = [
+                "stand up comedy stage microphone spotlight",
+                "comedian performing comedy club stage",
+                "audience laughing and clapping comedy show",
+                "talent show judges desk panel",
+            ]
+            return comedy_fallbacks[scene_idx % len(comedy_fallbacks)]
         if is_space_genre:
             genre_fallbacks = [
                 "deep space galaxy cosmos",
@@ -877,7 +889,13 @@ Output STRICT JSON with these keys:
             return "Cinematic masterpiece 3D render, Acharya Chanakya wise ancient Indian philosopher standing in historic Takshashila royal court, warm candlelight, deep contemplation, dramatic chiaroscuro lighting, 8k"
         if any(k in s_lower or k in t_lower for k in ("ramayan", "रामायण", "ram", "राम")):
             return "Cinematic masterpiece 3D render, Lord Rama standing serenely with divine Kodanda bow in lush ancient Dandakaranya forest, radiant golden divine aura, volumetric sunbeams, 8k"
-        if any(k in s_lower or k in t_lower for k in ("shiva", "शिव", "mahadev", "महादेव", "kailash", "कैलाश")):
+        # Kailasa Temple Ellora vs Lord Shiva on Mount Kailash disambiguation
+        is_temple_context = any(k in s_lower or k in t_lower for k in ("mandir", "मंदिर", "temple", "ellora", "एलोरा", "monolith", "chattan", "चट्टान", "rock cut", "गुफा 16", "cave 16"))
+        if is_temple_context and any(k in s_lower or k in t_lower for k in ("kailasa", "kailash", "कैलाश", "कैलासा")):
+            return "Cinematic masterpiece 3D render, ancient monolithic Kailasa Temple Cave 16 Ellora carved top-down from single basalt rock, magnificent carved stone pillars and elephants, dramatic golden sunlight, 8k"
+        if any(k in s_lower or k in t_lower for k in ("shiva", "शिव", "mahadev", "महादेव")) or (
+            any(k in s_lower or k in t_lower for k in ("kailash", "कैलाश")) and not is_temple_context
+        ):
             return "Cinematic masterpiece 3D render, Lord Shiva in deep meditation on snowy Mount Kailash, crescent moon in matted hair, serene cosmic divine aura, Unreal Engine 5.4, 8k"
         if any(k in s_lower or k in t_lower for k in ("hanuman", "हनुमान", "bajrangbali", "बजरंगबली")):
             return "Cinematic masterpiece 3D render, Lord Hanuman standing in deep devotion with folded hands, radiant golden muscular form, glowing divine aura, epic 8k"
@@ -1533,8 +1551,16 @@ Return ONLY a JSON list of scene objects matching this structure:
             elif any(k in s_low for k in ("हनुमान", "बजरंगबली", "द्रोणागिरि", "संजीवनी", "बूटी", "पवन पुत्र", "anjaneya", "hanuman", "bajrangbali", "sanjeevani")):
                 v_prompt = "Cinematic masterpiece, shot on ARRI Alexa 65, photorealistic shot of Lord Hanuman soaring powerfully through dramatic midnight storm clouds, carrying the glowing sacred Dronagiri mountain with radiant Sanjeevani herbs, muscular divine form, vibrant vermilion aura, thunder and lightning, volumetric atmospheric lighting, 9:16 vertical"
                 v_subj = "Lord Hanuman carrying glowing Sanjeevani mountain"
-            # 4. Shiva / Mahadev / Neelkanth / Poison / Halahala / Kailash / Tandav / Rudra
-            elif any(k in s_low for k in ("शिव", "महादेव", "भोलेनाथ", "नीलकंठ", "हलाहल", "कालकूट", "कैलाश", "रुद्र", "तांडव", "shiva", "mahadev", "neelkanth", "kailash")):
+            # 4. Kailasa Temple Ellora (Monolithic Rock Cut)
+            elif any(k in s_low for k in ("कैलाश मंदिर", "kailasa temple", "ellora", "एलोरा")) or (
+                any(k in s_low for k in ("कैलाश", "kailasa")) and any(k in s_low for k in ("मंदिर", "temple", "चट्टान", "पहाड़ काटकर", "monolith"))
+            ):
+                v_prompt = "Cinematic masterpiece, shot on ARRI Alexa 65, photorealistic 8k, majestic aerial drone view of ancient Kailasa Temple Cave 16 Ellora carved top-down from single basalt rock, monolithic stone pillars and elephants, warm golden sunset, 9:16 vertical"
+                v_subj = "ancient Kailasa monolithic rock temple Ellora"
+            # 5. Shiva / Mahadev / Neelkanth / Poison / Halahala / Kailash / Tandav / Rudra
+            elif any(k in s_low for k in ("शिव", "महादेव", "भोलेनाथ", "नीलकंठ", "हलाहल", "कालकूट", "रुद्र", "तांडव", "shiva", "mahadev", "neelkanth")) or (
+                any(k in s_low for k in ("कैलाश", "kailash")) and not any(k in s_low for k in ("मंदिर", "temple", "ellora", "एलोरा", "monolith"))
+            ):
                 v_prompt = "Cinematic masterpiece, shot on ARRI Alexa 65, 35mm anamorphic lens, photorealistic shot of Lord Shiva in deep transcendental meditation atop snowy Mount Kailash, crescent moon in matted locks, sacred Trishul, glowing blue throat (Neelkanth), cosmic starlight, volumetric dawn mist and celestial god rays, 9:16 vertical"
                 v_subj = "Lord Shiva meditation on Mount Kailash"
             # 5. Karna / Danveer / Kavach Kundal / Surya Putra
@@ -2366,8 +2392,18 @@ Return ONLY a JSON list of scene objects matching this structure:
                             "setu", "सेतु", "pillar", "स्तंभ", "khambha", "खंभा", "hampi", "हम्पी", "konark",
                             "कोणार्क", "padmanabha", "पद्मनाभ", "heritage", "monument", "fort", "किला"
                         ))
+                        is_comedy = any(k in t_lower or k in s_lower for k in ("comedy", "latent", "samay", "standup", "stand-up", "roast", "talent", "show", "हंसी", "मजाक", "कॉमेडी"))
 
-                        if is_space:
+                        if is_comedy:
+                            fallback_pool = [
+                                "stand up comedy stage microphone",
+                                "comedy club stage spotlight",
+                                "audience laughing comedy show",
+                                "talent show stage lights",
+                                "comedian performing stage microphone",
+                                "crowd cheering clapping theatre",
+                            ]
+                        elif is_space:
                             fallback_pool = [
                                 "deep space stars cosmos nebula",
                                 "black hole event horizon cosmos",

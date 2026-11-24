@@ -256,7 +256,11 @@ class YouTubeHarvester:
             return []
 
         enriched_q = self.enrich_character_query(clean_q)
-        negative_filters = "-mimicry -acting -filter -parody -roast -lookalike -cosplay -duplicate -song -music -dance -vlog -recipe -cooking -status"
+        is_comedy = any(k in enriched_q.lower() for k in ("comedy", "latent", "samay", "roast", "standup", "stand-up", "talent", "show"))
+        if is_comedy:
+            negative_filters = "-filter -cosplay -recipe -cooking -status -remix"
+        else:
+            negative_filters = "-mimicry -acting -filter -parody -roast -lookalike -cosplay -duplicate -song -music -dance -vlog -recipe -cooking -status"
         search_term = f"{enriched_q} shorts {negative_filters}" if "documentary" not in enriched_q.lower() else f"{enriched_q} {negative_filters}"
         print_info(f"🔎 [YouTube Harvester] Searching authentic viral clips for: '{enriched_q}'...")
 

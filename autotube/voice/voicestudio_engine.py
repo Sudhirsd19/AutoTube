@@ -109,11 +109,14 @@ class VoiceStudioEngine:
         lang = "hi" if has_devanagari else "en"
 
         # Default tone guidance if none provided
-        if not instruct:
-            if has_devanagari:
-                instruct = "Deep, clear, cinematic Indian documentary storytelling style"
-            else:
-                instruct = "Engaging, dramatic, clear narrative voiceover"
+        # Note: OmniVoice uses tag-based instruct vocabulary (e.g. [sigh], [laughter]),
+        # so freeform text strings trigger HTTP 500 unless the model supports freeform.
+        if instruct and active_model == "omnivoice":
+            # Keep only tag-like tokens or omit if purely freeform text
+            tags_found = re.findall(r"\[[a-zA-Z0-9_\-]+\]", instruct)
+            instruct = " ".join(tags_found) if tags_found else None
+        elif not instruct:
+            instruct = None
 
         endpoint = f"{self.base_url}/v1/audio/speech"
         payload = {
@@ -123,8 +126,9 @@ class VoiceStudioEngine:
             "response_format": "wav",
             "speed": max(0.5, min(2.0, float(speed))),
             "language": lang,
-            "instruct": instruct,
         }
+        if instruct:
+            payload["instruct"] = instruct
 
         audio_bytes = None
         last_error = None

@@ -356,7 +356,23 @@ class MultiStockAggregator:
             fallback_must_show = ["deep space", "distant stars", "cosmic environment"]
             fallback_avoid += ["earth daytime", "city", "people", "beach", "clouds", "phone", "office"]
             fallback_queries = ["deep space galaxy", "deep space stars", "outer space cosmos"]
-        is_ancient_history = (not is_space_or_black_hole) and any(k in s_lower or k in t_lower for k in (
+        is_pyramid_or_egypt = (not is_space_or_black_hole) and any(k in s_lower or k in t_lower for k in (
+            "pyramid", "पिरामिड", "egypt", "मिस्र", "giza", "pharaoh", "sphinx", "khufu", "tutankhamun", "nefertiti"
+        ))
+        is_acoustic_resonance = any(k in s_lower or k in t_lower for k in (
+            "resonance", "रेजोनेंस", "frequency", "आवृत्ति", "sound wave", "ध्वनि तरंग", "acoustic", "गूंज", "vibration", "कंपन"
+        ))
+        is_simulation_matrix = any(k in s_lower or k in t_lower for k in (
+            "simulation", "सिमुलेशन", "matrix", "मैट्रिक्स", "glitch", "ग्लिच", "digital reality"
+        ))
+        is_rome_or_greece = any(k in s_lower or k in t_lower for k in (
+            "colosseum", "कोलोसियम", "rome", "रोम", "parthenon", "पार्थेनन", "gladiator", "greece", "acropolis"
+        ))
+        is_mayan_aztec = any(k in s_lower or k in t_lower for k in (
+            "mayan", "माया", "aztec", "एज़्टेक", "inca", "chichen itza", "machu picchu"
+        ))
+
+        is_ancient_history = (not is_space_or_black_hole) and (not is_pyramid_or_egypt) and any(k in s_lower or k in t_lower for k in (
             "temple", "mandir", "मंदिर", "prachin", "प्राचीन",
             "kailasa", "कैलाश", "mahabharat", "महाभारत", "ramayan", "रामायण", "kurukshetra", "कुरुक्षेत्र",
             "dwarka", "द्वारका", "itihas", "इतिहास", "avshesh", "अवशेष", "shilalekh", "शिलालेख",
@@ -368,6 +384,31 @@ class MultiStockAggregator:
 
         if is_space_or_black_hole:
             pass
+        elif is_acoustic_resonance and is_pyramid_or_egypt:
+            fallback_subject = "acoustic resonance and sound frequencies in ancient stone pyramid chamber"
+            fallback_must_show = ["sound frequency waves", "pyramid interior chamber", "acoustic vibration"]
+            fallback_avoid += ["indian temple", "cambodia", "modern office", "rock concert", "cars"]
+            fallback_queries = ["sound frequency waves", "pyramid interior chamber", "acoustic resonance waves", "ancient stone chamber"]
+        elif is_pyramid_or_egypt:
+            fallback_subject = "ancient Great Pyramid of Giza in Egyptian desert"
+            fallback_must_show = ["pyramid", "egypt desert", "ancient stone pyramid"]
+            fallback_avoid += ["indian temple", "cambodia", "modern skyscrapers", "office", "swimming pool"]
+            fallback_queries = ["great pyramid giza", "ancient egyptian pyramid", "pyramids egypt desert", "ancient egyptian architecture"]
+        elif is_rome_or_greece:
+            fallback_subject = "ancient Roman Colosseum and classical Greek architecture"
+            fallback_must_show = ["colosseum", "classical pillars", "ancient stone ruins"]
+            fallback_avoid += ["modern cars", "office", "smartphone", "indian temple"]
+            fallback_queries = ["roman colosseum", "ancient rome ruins", "parthenon acropolis greece", "ancient classical stone pillars"]
+        elif is_mayan_aztec:
+            fallback_subject = "ancient Mayan Aztec step pyramid ruins in jungle"
+            fallback_must_show = ["step pyramid", "ancient mesoamerican stone", "jungle ruins"]
+            fallback_avoid += ["egyptian desert", "modern office", "cars"]
+            fallback_queries = ["mayan pyramid ruins", "chichen itza pyramid", "ancient mesoamerican ruins", "machu picchu stone"]
+        elif is_simulation_matrix:
+            fallback_subject = "matrix digital simulation code and reality glitch"
+            fallback_must_show = ["matrix code green", "digital reality glitch", "cybernetic abstract"]
+            fallback_avoid += ["nature forest", "beach", "farm animals"]
+            fallback_queries = ["matrix digital code", "cyberpunk reality glitch", "digital simulation abstract", "holographic matrix"]
         elif is_ancient_history:
             fallback_subject = "ancient Indian archaeological & historical mystery"
             fallback_must_show = ["ancient stone temple ruins", "archaeological excavation site", "ancient carvings"]
@@ -402,6 +443,14 @@ class MultiStockAggregator:
             genre_rules = """- The story is about space, astronomy, black holes, or cosmic phenomena. The visuals MUST REMAIN 100% IN OUTER SPACE throughout the ENTIRE video.
 - NEVER show amateur telescopes, people looking through telescopes, observatory domes, or people on Earth. The camera MUST be in deep space showing the cosmic bodies directly!
 - NEVER switch to human faces, smartphones, people typing, social media icons, or office desks, EVEN IF the narration mentions subscribing, liking, commenting, or asking a question! For outro/CTA lines, keep visuals anchored in epic cosmic vortexes or rotating deep space galaxies."""
+        elif is_pyramid_or_egypt:
+            genre_rules = """- The story is about ANCIENT EGYPT, PYRAMIDS, GIZA, or ACOUSTIC SOUND FREQUENCIES IN PYRAMIDS.
+- Visuals MUST STRICTLY feature the Great Pyramid of Giza, Egyptian desert, ancient stone pyramid chambers, or sound frequency visualizations.
+- NEVER include Indian Hindu temples, Cambodian temples, modern skyscrapers, cars, or offices!"""
+        elif is_simulation_matrix:
+            genre_rules = """- The story is about SIMULATION THEORY, MATRIX GLITCH, or DIGITAL REALITY.
+- Visuals MUST feature digital matrix code, cybernetic reality glitches, or holographic digital abstractions.
+- NEVER show farm animals, nature forests, sunny beaches, or modern offices!"""
         elif is_ancient_history:
             genre_rules = """- The story is about ANCIENT HISTORY, ARCHAEOLOGY, or SACRED MYTHOLOGY on Earth (Mahabharat, Ramayan, ancient temples, ruins, lost cities).
 - Visuals MUST depict EARTHLY ancient stone temples, archaeological ruins, excavation sites, ancient battlefield artifacts, or ancient sacred scrolls.
@@ -740,7 +789,7 @@ Return STRICT JSON with keys:
 
         try:
             # 1. Search requested orientation across pages until finding fresh, unused clips
-            for page_num in range(1, 4):
+            for page_num in range(1, 6):
                 if len(results) >= limit:
                     break
                 raw_vids = self.pexels_fetcher.search_videos(
@@ -845,7 +894,8 @@ Return STRICT JSON with keys:
 
         results = []
         try:
-            url = f"https://pixabay.com/api/videos/?key={api_key}&q={requests.utils.quote(clean_q)}&per_page={limit}&video_type=all"
+            pixabay_limit = max(20, limit * 4)
+            url = f"https://pixabay.com/api/videos/?key={api_key}&q={requests.utils.quote(clean_q)}&per_page={pixabay_limit}&video_type=all"
             resp = requests.get(url, timeout=8)
             if resp.status_code == 200:
                 data = resp.json()
@@ -955,6 +1005,9 @@ Return STRICT JSON with keys:
             cand_id = cand.get("id") or ""
             if cand_id in BLACKLISTED_STOCK_IDS:
                 continue
+            if cand_id and cand_id in self.session_used_ids:
+                # ZERO TOLERANCE: Never repeat a video clip within the same video render session
+                continue
 
             title_text = (cand.get("title") or "").lower()
             tag_text = " ".join(cand.get("tags", [])).lower()
@@ -1027,7 +1080,7 @@ Return STRICT JSON with keys:
                 else:
                     topic_bonus = -30.0
 
-            persistent_penalty = -4.0 if self._is_persistent_used(cand_id) else 0.0
+            persistent_penalty = -45.0 if self._is_persistent_used(cand_id) else 0.0
 
             # TOTAL COMPOSITE RELEVANCE SCORE (NO PROVIDER BIAS)
             total_score = coverage_score + subject_score + action_env_score + orientation_score + res_score + topic_bonus + persistent_penalty
@@ -1287,10 +1340,11 @@ Output STRICT JSON with:
                 yt_h = YouTubeHarvester()
                 yt_out = STOCK_CACHE_DIR / f"yt_{slug}_scene_{scene_index+1}_{random.randint(100, 999)}.mp4"
                 subj_hint = scene_plan.get("subject") if scene_plan else None
+                clean_subj = re.sub(r"[^a-zA-Z0-9\s]", " ", str(subj_hint or (queries[0] if queries else ""))).strip()
                 if is_heritage_site:
-                    query_cand = f"{title} real footage" if title else (queries[0] if queries else "ancient indian temple")
+                    query_cand = f"{title} {clean_subj} 4k footage" if (title and clean_subj) else (f"{clean_subj} 4k footage" if clean_subj else f"{title} real footage")
                 else:
-                    query_cand = f"{char_hint} {subj_hint}" if (char_hint and subj_hint) else (queries[0] if queries else title)
+                    query_cand = f"{char_hint} {clean_subj}" if (char_hint and clean_subj) else (f"{clean_subj} 4k footage" if clean_subj else title)
                 print_info(f"   🎯 [YouTube Priority] Sourcing authentic real footage for scene {scene_index+1} ('{query_cand}')...")
                 yt_asset = yt_h.acquire_clip_for_scene(
                     query_or_url=query_cand,

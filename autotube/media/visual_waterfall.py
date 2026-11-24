@@ -928,11 +928,14 @@ def acquire_scene_visuals_waterfall(
             )
             valid_stock = [p for p in local_stock if p.exists() and p.stat().st_size > 100_000]
             still_failed = []
+            used_stock_names = {a.name for a in scene_assets if a is not None}
+            unused_stock = [p for p in valid_stock if p.name not in used_stock_names]
             for h_idx in healed_failed_indices:
-                if valid_stock:
-                    fb_asset = valid_stock[h_idx % len(valid_stock)]
+                if unused_stock:
+                    fb_asset = unused_stock.pop(0)
                     scene_assets[h_idx] = fb_asset
-                    print_info(f"   🛡️ Rescued scene {h_idx+1} with verified stock: {fb_asset.name}")
+                    used_stock_names.add(fb_asset.name)
+                    print_info(f"   🛡️ Rescued scene {h_idx+1} with unique verified stock: {fb_asset.name}")
                 else:
                     still_failed.append(h_idx)
             if still_failed:

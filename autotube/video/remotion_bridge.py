@@ -78,6 +78,111 @@ class RemotionBridge:
         if not node_cmd or not npx_cmd:
             raise RuntimeError("Node.js and npx are required for OpenMontage Remotion rendering.")
 
+    def _render_remotion_cli(
+        self,
+        composition_id: str,
+        props_path: Path,
+        output_path: Path,
+        progress_callback: Optional[Callable[[int, str], None]] = None,
+        is_vertical: bool = True,
+        timeout: int = 600,
+        **kwargs: Any,
+    ) -> Path:
+        """Execute Remotion headless CLI render with real-time log streaming and robust output location checks."""
+        remotion_bin = REMOTION_DIR / "node_modules" / ".bin" / ("remotion.cmd" if sys.platform.startswith("win") else "remotion")
+        if remotion_bin.exists():
+            render_cmd = [
+                str(remotion_bin),
+                "render",
+                "src/index.tsx",
+                composition_id,
+                str(output_path),
+                "--props",
+                str(props_path),
+                "--codec",
+                "h264",
+            ]
+        else:
+            if sys.platform.startswith("win"):
+                npx_cmd = shutil.which("npx.cmd") or shutil.which("npx") or "npx.cmd"
+            else:
+                npx_cmd = shutil.which("npx") or "npx"
+            render_cmd = [
+                npx_cmd,
+                "remotion",
+                "render",
+                "src/index.tsx",
+                composition_id,
+                str(output_path),
+                "--props",
+                str(props_path),
+                "--codec",
+                "h264",
+            ]
+
+        # Headless Linux server optimizations & Chromium binding
+        if sys.platform.startswith("linux"):
+            for chrom_bin in ["/usr/bin/chromium-browser", "/usr/bin/chromium", "/usr/bin/google-chrome"]:
+                if os.path.exists(chrom_bin):
+                    render_cmd.extend(["--browser-executable", chrom_bin])
+                    break
+            render_cmd.extend(["--gl", "angle", "--enable-multiprocess-on-linux"])
+
+        # Studio Master Quality Settings (1080x1920 Full HD, 95% JPEG Frame Fidelity)
+        scale_val = str(os.getenv("REMOTION_SCALE", "1.0"))
+        render_cmd.extend([
+            "--scale", scale_val,
+            "--jpeg-quality", "95",
+        ])
+        if os.getenv("REMOTION_CONCURRENCY"):
+            render_cmd.extend(["--concurrency", str(os.getenv("REMOTION_CONCURRENCY"))])
+
+        print_info(f"🚀 Executing Remotion headless render: {composition_id} -> {output_path.name}")
+        process = subprocess.Popen(
+            render_cmd,
+            cwd=str(REMOTION_DIR),
+            shell=sys.platform.startswith("win"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        )
+
+        last_progress_log = 0.0
+        output_lines: List[str] = []
+        if process.stdout:
+            for line in iter(process.stdout.readline, ""):
+                output_lines.append(line)
+                clean_line = line.strip()
+                if clean_line:
+                    now = time.time()
+                    if "Rendered" in clean_line or "Encoded" in clean_line:
+                        if now - last_progress_log >= 5.0:
+                            print_info(f"   ⏳ [Remotion Progress] {clean_line}")
+                            last_progress_log = now
+                    elif any(k in clean_line for k in ("Bundled", "Finished", "Error", "Warning")):
+                        print_info(f"   ℹ️ {clean_line}")
+
+        process.wait()
+        returncode = process.returncode
+
+        # Safety Fallback: Check if Remotion saved relative to its own cwd
+        if not output_path.exists():
+            rel_remotion_target = REMOTION_DIR / "output" / ("shorts" if is_vertical else "longform") / output_path.name
+            if rel_remotion_target.exists():
+                shutil.move(str(rel_remotion_target), str(output_path))
+            elif (REMOTION_DIR / output_path.name).exists():
+                shutil.move(str(REMOTION_DIR / output_path.name), str(output_path))
+
+        if returncode != 0 or not output_path.exists():
+            tail_err = "".join(output_lines[-20:])
+            print_error(f"Remotion render failed with code {returncode}:\n{tail_err}")
+            raise RuntimeError(f"Remotion render failed. Check stdout logs above.")
+
+        return output_path
+
     def render_reel(
         self,
         title: str,
@@ -103,6 +208,8 @@ class RemotionBridge:
             self.multi_stock.current_character_hint = character_hint
         self.multi_stock.visual_mode = visual_mode
         slug = sanitize_filename(title or "hybrid_reel")
+        clean_ascii = re.sub(r"[^a-zA-Z0-9_-]", "", slug)
+        safe_asset_slug = clean_ascii if len(clean_ascii) >= 3 else f"reel_{hashlib.md5((title or 'reel').encode()).hexdigest()[:10]}"
         is_vertical = output_format in ("vertical_9x16", "portrait", "short", "reel")
         target_comp = "ExplainerVertical" if is_vertical else "Explainer"
         orientation = "portrait" if is_vertical else "landscape"
@@ -117,13 +224,13 @@ class RemotionBridge:
             parent_remotion_assets = REMOTION_PUBLIC_DIR / "assets" / "autotube_remotion"
             if parent_remotion_assets.exists():
                 for sub in parent_remotion_assets.iterdir():
-                    if sub.is_dir() and sub.name != slug:
+                    if sub.is_dir() and sub.name != safe_asset_slug:
                         shutil.rmtree(sub, ignore_errors=True)
         except Exception:
             pass
 
         # Unique staging folder inside Remotion public/assets
-        staging_dir = REMOTION_PUBLIC_DIR / "assets" / "autotube_remotion" / slug
+        staging_dir = REMOTION_PUBLIC_DIR / "assets" / "autotube_remotion" / safe_asset_slug
         staging_dir.mkdir(parents=True, exist_ok=True)
 
         if progress_callback:
@@ -355,23 +462,48 @@ class RemotionBridge:
                         print_warning(f"   ⚠️ Direct Pexels clip rejected by QA: {qa.get('reason')}")
                         candidate = None
 
-            # Fail-safe 1: Reuse an ALREADY VERIFIED active scene clip from this same video session
-            # (Guarantees 100% entity consistency and ZERO bicycles or space nebulas in wildlife videos!)
-            if (not candidate or not Path(candidate).exists()) and scene_video_assets:
-                donor_clip = scene_video_assets[idx % len(scene_video_assets)]
-                print_info(f"   🛡️ Reusing verified on-topic scene footage: {donor_clip.name}")
-                candidate = donor_clip
+            # Strict Anti-Repetition Guard: Never reuse a clip already assigned to an earlier scene
+            if candidate and Path(candidate).exists():
+                cand_p = Path(candidate)
+                for existing_p in scene_video_assets:
+                    if existing_p.exists() and (cand_p.name == existing_p.name or cand_p.stat().st_size == existing_p.stat().st_size):
+                        print_warning(f"   ⚠️ Discarding duplicate clip across scenes for Scene {idx+1}: {cand_p.name}")
+                        candidate = None
+                        break
 
-            # Fail-safe 2: Generate emergency high-res cinematic motion clip using ffmpeg lavfi
+            # Fallback 3: Query alternative scene keywords or visual description if still missing
+            if not candidate or not Path(candidate).exists():
+                alt_queries = [k for k in (keywords[1:] if len(keywords) > 1 else []) if k and k != fallback_query]
+                if not alt_queries and scene_plan_dict.get("must_show"):
+                    alt_queries = [str(m) for m in scene_plan_dict.get("must_show") if str(m) != fallback_query]
+                for alt_q in alt_queries[:2]:
+                    alt_cand = self.multi_stock.pexels_fetcher.get_scene_video(
+                        search_query=alt_q,
+                        orientation=orientation,
+                        scene_index=idx + 3,
+                    )
+                    if alt_cand and alt_cand.exists():
+                        # Verify not duplicate
+                        if any(existing_p.stat().st_size == alt_cand.stat().st_size for existing_p in scene_video_assets):
+                            continue
+                        qa_alt = gate.verify(alt_cand, sentence, scene_plan_dict)
+                        if qa_alt.get("accepted"):
+                            candidate = alt_cand
+                            print_success(f"   🎬 [Alternative Keyword Stock Approved] Scene {idx+1}: {alt_cand.name}")
+                            break
+
+            # Fail-safe: Generate distinct high-res cinematic motion clip using ffmpeg lavfi (Zero Scene Repetition!)
             if not candidate or not Path(candidate).exists():
                 em_clip = staging_dir / f"emergency_scene_{idx+1}.mp4"
                 dur_s = max(4.0, scene_durations[idx] if idx < len(scene_durations) else 5.0)
+                color_palette = ["0x0a0f1d", "0x111827", "0x0f172a", "0x1e1b4b", "0x172554", "0x09090b", "0x18181b"]
+                c_pick = color_palette[idx % len(color_palette)]
                 from autotube.utils.ffmpeg_helper import run_ffmpeg
                 ok_em = run_ffmpeg([
                     "-f", "lavfi",
-                    "-i", f"color=c=0x0f172a:s={'1080x1920' if is_vertical else '1920x1080'}:d={dur_s}:r=30",
+                    "-i", f"color=c={c_pick}:s={'1080x1920' if is_vertical else '1920x1080'}:d={dur_s}:r=30",
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-y", str(em_clip)
-                ], desc="Generating emergency scene visual clip")
+                ], desc=f"Generating scene-specific visual motion clip {idx+1}")
                 if ok_em and em_clip.exists():
                     candidate = em_clip
 
@@ -388,14 +520,14 @@ class RemotionBridge:
         if bgm_path and Path(bgm_path).exists():
             staged_bgm = staging_dir / "bgm.mp3"
             shutil.copy2(Path(bgm_path), staged_bgm)
-            staged_bgm_rel = f"assets/autotube_remotion/{slug}/bgm.mp3"
+            staged_bgm_rel = f"assets/autotube_remotion/{safe_asset_slug}/bgm.mp3"
         else:
             # Auto-pick ambient meditation or calm music from AutoTube library
             avail_bgm = list((PROJECT_ROOT / "assets" / "audio").glob("**/*.mp3"))
             if avail_bgm:
                 staged_bgm = staging_dir / "bgm.mp3"
                 shutil.copy2(avail_bgm[0], staged_bgm)
-                staged_bgm_rel = f"assets/autotube_remotion/{slug}/bgm.mp3"
+                staged_bgm_rel = f"assets/autotube_remotion/{safe_asset_slug}/bgm.mp3"
 
         # 5. Build Remotion Cuts & Dynamic Overlays
         cuts: List[Dict[str, Any]] = []
@@ -405,7 +537,7 @@ class RemotionBridge:
             out_s = round(elapsed + dur, 2)
             cuts.append({
                 "id": f"scene-{idx+1}",
-                "source": f"assets/autotube_remotion/{slug}/{v_path.name}",
+                "source": f"assets/autotube_remotion/{safe_asset_slug}/{v_path.name}",
                 "in_seconds": in_s,
                 "out_seconds": out_s,
                 "transition_in": "cut" if idx == 0 else "fade",
@@ -522,97 +654,13 @@ class RemotionBridge:
             progress_callback(75, f"Rendering {output_format} video timeline via OpenMontage Remotion Engine...")
 
         # 6. Run Remotion Render (Headless & Autonomous)
-        remotion_bin = REMOTION_DIR / "node_modules" / ".bin" / ("remotion.cmd" if sys.platform.startswith("win") else "remotion")
-        if remotion_bin.exists():
-            render_cmd = [
-                str(remotion_bin),
-                "render",
-                "src/index.tsx",
-                target_comp,
-                str(final_video_path),
-                "--props",
-                str(props_path),
-                "--codec",
-                "h264",
-            ]
-        else:
-            if sys.platform.startswith("win"):
-                npx_cmd = shutil.which("npx.cmd") or shutil.which("npx") or "npx.cmd"
-            else:
-                npx_cmd = shutil.which("npx") or "npx"
-            render_cmd = [
-                npx_cmd,
-                "remotion",
-                "render",
-                "src/index.tsx",
-                target_comp,
-                str(final_video_path),
-                "--props",
-                str(props_path),
-                "--codec",
-                "h264",
-            ]
-
-        # Headless Linux server optimizations & Chromium binding
-        if sys.platform.startswith("linux"):
-            for chrom_bin in ["/usr/bin/chromium-browser", "/usr/bin/chromium", "/usr/bin/google-chrome"]:
-                if os.path.exists(chrom_bin):
-                    render_cmd.extend(["--browser-executable", chrom_bin])
-                    break
-            render_cmd.extend(["--gl", "angle", "--enable-multiprocess-on-linux"])
-
-        # Studio Master Quality Settings (1080x1920 Full HD, 95% JPEG Frame Fidelity)
-        scale_val = str(os.getenv("REMOTION_SCALE", "1.0"))
-        render_cmd.extend([
-            "--scale", scale_val,
-            "--jpeg-quality", "95",
-        ])
-        if os.getenv("REMOTION_CONCURRENCY"):
-            render_cmd.extend(["--concurrency", str(os.getenv("REMOTION_CONCURRENCY"))])
-
-        print_info(f"🚀 Executing Remotion headless render: {target_comp} -> {final_video_path.name}")
-        process = subprocess.Popen(
-            render_cmd,
-            cwd=str(REMOTION_DIR),
-            shell=sys.platform.startswith("win"),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
+        final_video_path = self._render_remotion_cli(
+            composition_id=target_comp,
+            props_path=props_path,
+            output_path=final_video_path,
+            progress_callback=progress_callback,
+            is_vertical=is_vertical,
         )
-
-        last_progress_log = 0.0
-        output_lines = []
-        if process.stdout:
-            for line in iter(process.stdout.readline, ""):
-                output_lines.append(line)
-                clean_line = line.strip()
-                if clean_line:
-                    now = time.time()
-                    if "Rendered" in clean_line or "Encoded" in clean_line:
-                        if now - last_progress_log >= 5.0:
-                            print_info(f"   ⏳ [Remotion Progress] {clean_line}")
-                            last_progress_log = now
-                    elif any(k in clean_line for k in ("Bundled", "Finished", "Error", "Warning")):
-                        print_info(f"   ℹ️ {clean_line}")
-
-        process.wait()
-        returncode = process.returncode
-
-        # Safety Fallback: Check if Remotion saved relative to its own cwd
-        if not final_video_path.exists():
-            rel_remotion_target = REMOTION_DIR / "output" / ("shorts" if is_vertical else "longform") / final_video_path.name
-            if rel_remotion_target.exists():
-                shutil.move(str(rel_remotion_target), str(final_video_path))
-            elif (REMOTION_DIR / final_video_path.name).exists():
-                shutil.move(str(REMOTION_DIR / final_video_path.name), str(final_video_path))
-
-        if returncode != 0 or not final_video_path.exists():
-            tail_err = "".join(output_lines[-20:])
-            print_error(f"Remotion render failed with code {returncode}:\n{tail_err}")
-            raise RuntimeError(f"Remotion render failed. Check stdout logs above.")
 
         final_size_mb = final_video_path.stat().st_size / (1024 * 1024)
         print_success(f"🎉 OpenMontage Reel rendered successfully! File: {final_video_path.name} ({final_size_mb:.1f} MB)")
@@ -704,8 +752,12 @@ class RemotionBridge:
                             yt_h = YouTubeHarvester()
                             yt_heal_out = staging_dir / f"yt_healed_scene_{sc_idx + 1}.mp4"
                             en_subj = subject if subject else "nature science documentary"
-                            doc_query = f"{en_subj} 4k documentary bbc natgeo".strip()
-                            print_info(f"   🛡️ [Auto-Heal] Sourcing YouTube documentary replacement for Scene {sc_idx + 1}: '{doc_query}'...")
+                            is_comedy_heal = any(k in (str(subject) + " " + title).lower() for k in ("comedy", "latent", "samay", "standup", "stand-up", "roast", "talent", "show", "funny"))
+                            if is_comedy_heal:
+                                doc_query = f"{character_hint or title or en_subj} comedy show".strip()
+                            else:
+                                doc_query = f"{en_subj} 4k documentary bbc natgeo".strip()
+                            print_info(f"   🛡️ [Auto-Heal] Sourcing YouTube footage replacement for Scene {sc_idx + 1}: '{doc_query}'...")
                             yt_cand = yt_h.acquire_clip_for_scene(
                                 query_or_url=doc_query,
                                 output_path=yt_heal_out,
@@ -728,14 +780,7 @@ class RemotionBridge:
                         except Exception as yt_h_err:
                             print_warning(f"YouTube auto-heal error: {yt_h_err}")
 
-                    # 3. If still nothing passes, donor-clone an already verified valid clip from this same video session
-                    if not replacement or not Path(replacement).exists():
-                        passing_indices = [r["scene"] - 1 for r in audit_results if r.get("passed")]
-                        if passing_indices:
-                            donor_idx = passing_indices[0]
-                            replacement = staging_dir / f"scene_{donor_idx + 1}.mp4"
-                            print_info(f"   🛡️ [Auto-Heal] Reusing verified on-topic donor clip from Scene {donor_idx + 1} for Scene {sc_idx + 1}")
-
+                    # Anti-Repetition Guard: Never donor-clone an existing scene's clip
                     if replacement and Path(replacement).exists():
                         target_staged = staging_dir / f"scene_{sc_idx + 1}.mp4"
                         shutil.copy2(Path(replacement), target_staged)
@@ -744,14 +789,11 @@ class RemotionBridge:
                 if healed_any:
                     print_info(f"🎬 [Auto-Heal] Re-rendering {final_video_path.name} with healed exact-match clips...")
                     final_video_path = self._render_remotion_cli(
-                        composition_id=composition_id,
+                        composition_id=target_comp,
                         props_path=props_path,
                         output_path=final_video_path,
-                        total_duration_sec=total_duration,
-                        fps=fps,
-                        scale=scale,
-                        props_data=props_data,
                         progress_callback=progress_callback,
+                        is_vertical=is_vertical,
                     )
                     # Re-audit screenshots of the re-rendered video
                     print_info("📸 Re-verifying screenshots of healed video...")
@@ -850,41 +892,11 @@ class RemotionBridge:
 
             print_info(f"🎨 Rendering dedicated Facebook Reel variant with FB Follow Hook: {fb_video_path.name}...")
             target_comp = "ExplainerVertical"
-            remotion_bin = REMOTION_DIR / "node_modules" / ".bin" / ("remotion.cmd" if sys.platform.startswith("win") else "remotion")
-            if remotion_bin.exists():
-                render_cmd = [
-                    str(remotion_bin), "render", "src/index.tsx", target_comp,
-                    str(fb_video_path), "--props", str(fb_props_path), "--codec", "h264",
-                ]
-            else:
-                npx_cmd = shutil.which("npx.cmd") or shutil.which("npx") or "npx"
-                render_cmd = [
-                    npx_cmd, "remotion", "render", "src/index.tsx", target_comp,
-                    str(fb_video_path), "--props", str(fb_props_path), "--codec", "h264",
-                ]
-
-            if sys.platform.startswith("linux"):
-                for chrom_bin in ["/usr/bin/chromium-browser", "/usr/bin/chromium", "/usr/bin/google-chrome"]:
-                    if os.path.exists(chrom_bin):
-                        render_cmd.extend(["--browser-executable", chrom_bin])
-                        break
-                render_cmd.extend(["--gl", "angle", "--enable-multiprocess-on-linux"])
-
-            scale_val = str(os.getenv("REMOTION_SCALE", "1.0"))
-            render_cmd.extend(["--scale", scale_val, "--jpeg-quality", "95"])
-            if os.getenv("REMOTION_CONCURRENCY"):
-                render_cmd.extend(["--concurrency", str(os.getenv("REMOTION_CONCURRENCY"))])
-
-            subprocess.run(
-                render_cmd,
-                cwd=str(REMOTION_DIR),
-                shell=sys.platform.startswith("win"),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=600,
+            self._render_remotion_cli(
+                composition_id=target_comp,
+                props_path=fb_props_path,
+                output_path=fb_video_path,
+                is_vertical=True,
             )
 
             if fb_video_path.exists() and fb_video_path.stat().st_size > 50000:

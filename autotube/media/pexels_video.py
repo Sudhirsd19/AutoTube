@@ -136,10 +136,22 @@ class PexelsVideoFetcher:
         safe_name = search_query.lower().replace(" ", "_")[:35]
         cache_path = PEXELS_CACHE_DIR / f"{safe_name}_{scene_index}_{query_hash}.mp4"
 
-        # Check cache first
+        # Check used history to avoid repeating clips across scenes and videos
+        from autotube.media.multi_stock_aggregator import USED_STOCK_HISTORY
+        used_ids = set()
+        if USED_STOCK_HISTORY.exists():
+            try:
+                import json
+                with open(USED_STOCK_HISTORY, "r", encoding="utf-8") as fh:
+                    used_ids = set(str(u) for u in json.load(fh).get("used_ids", []))
+            except Exception:
+                pass
+
+        # Check cache first if not previously recorded as used
         if cache_path.exists() and cache_path.stat().st_size > 50000:
-            print_info(f"   [Pexels video cache hit] {cache_path.name}")
-            return cache_path
+            if cache_path.name not in used_ids:
+                print_info(f"   [Pexels video cache hit] {cache_path.name}")
+                return cache_path
 
         # Search requested orientation
         results = self.search_videos(query=search_query, orientation=orientation, per_page=15)
@@ -152,8 +164,12 @@ class PexelsVideoFetcher:
             print_warning(f"   No Pexels videos found for: '{search_query}'")
             return None
 
+        # Prioritize fresh unused videos to prevent cross-scene and cross-video repetition
+        fresh_results = [r for r in results if f"pexels_{r.get('id')}" not in used_ids and str(r.get('id')) not in used_ids]
+        candidate_pool = fresh_results if fresh_results else results
+
         # Pick result (use scene_index to vary across scenes)
-        pick = results[scene_index % len(results)]
+        pick = candidate_pool[scene_index % len(candidate_pool)]
         print_info(f"   [Pexels] Downloading: '{search_query}' ({pick['duration']}s, {pick['width']}x{pick['height']})")
 
         downloaded = self.download_video(pick["download_url"], cache_path)

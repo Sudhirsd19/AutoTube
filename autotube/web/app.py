@@ -2616,11 +2616,28 @@ def _get_storage_status_dict() -> Dict[str, Any]:
 
     ])
 
+    # Also check Remotion and Puppeteer scratch assets in system temp
+    remotion_temp_size = 0
+    try:
+        import tempfile
+        sys_temp = Path(tempfile.gettempdir())
+        if sys_temp.exists():
+            for pat in ["remotion-*", "react-motion-*", "puppeteer_*"]:
+                for p in sys_temp.glob(pat):
+                    if p.is_dir():
+                        remotion_temp_size += _get_dir_size_bytes(p)
+                    elif p.is_file():
+                        remotion_temp_size += p.stat().st_size
+    except Exception:
+        pass
+
     temp_size = (
 
         _get_dir_size_bytes(PROJECT_ROOT / "output" / "temp")
 
         + _get_dir_size_bytes(PROJECT_ROOT / "temp")
+
+        + remotion_temp_size
 
     )
 
@@ -2777,6 +2794,29 @@ async def purge_system_storage(req: StoragePurgeRequest):
                         except Exception:
 
                             pass
+
+        # Also purge Remotion, react-motion and Puppeteer temporary scratch files from system temp
+        try:
+            import tempfile
+            sys_temp = Path(tempfile.gettempdir())
+            if sys_temp.exists():
+                for pattern in ["remotion-*", "react-motion-*", "puppeteer_*"]:
+                    for item in list(sys_temp.glob(pattern)):
+                        try:
+                            if item.is_dir():
+                                sz = _get_dir_size_bytes(item)
+                                shutil.rmtree(item, ignore_errors=True)
+                                freed_bytes += sz
+                                deleted_files += 1
+                            elif item.is_file():
+                                sz = item.stat().st_size
+                                item.unlink()
+                                freed_bytes += sz
+                                deleted_files += 1
+                        except Exception:
+                            pass
+        except Exception:
+            pass
 
 
 

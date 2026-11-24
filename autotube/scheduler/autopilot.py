@@ -803,14 +803,17 @@ class AutoPilot:
                                         except Exception:
                                             pass
 
-                                    if not replacement or not Path(replacement).exists():
-                                        pass_idx = [i for i in range(len(scene_assets)) if i not in [m[0] for m in mismatched_scenes] and scene_assets[i] is not None]
-                                        if pass_idx:
-                                            replacement = scene_assets[pass_idx[0]]
-
+                                    # Anti-Repetition Guard: Never donor-clone an existing scene's clip
                                     if replacement and Path(replacement).exists():
-                                        scene_assets[s_idx] = Path(replacement)
-                                        healed_any = True
+                                        is_dup = any(
+                                            i != s_idx and a is not None and (Path(replacement).resolve() == Path(a).resolve() or Path(replacement).stat().st_size == Path(a).stat().st_size)
+                                            for i, a in enumerate(scene_assets)
+                                        )
+                                        if not is_dup:
+                                            scene_assets[s_idx] = Path(replacement)
+                                            healed_any = True
+                                        else:
+                                            print_warning(f"   ⚠️ Discarding duplicate replacement across scenes for Scene {s_idx+1}")
 
                                 if healed_any:
                                     print_info("🎬 Rebuilding Short with healed verified footage...")

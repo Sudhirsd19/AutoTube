@@ -134,6 +134,12 @@ class VisualQualityGate:
         # Auto-infer strict must_show and avoid if missing or loose based on comprehensive domain rules
         combined_context = (str(plan.get("subject", "")) + " " + str(plan.get("description", "")) + " " + narration).lower()
         domain_rules = [
+            # Comedy, Standup, Talent Shows & Viral Entertainment
+            (
+                ("comedy", "standup", "stand-up", "latent", "samay", "talent show", "roast", "comedian", "laughter", "stage performance", "judges", "microphone", "comic", "joke", "हंसी", "मजाक", "कॉमेडी", "स्टेज", "शो"),
+                "stand-up comedy stage, comedian with microphone performing on stage, comedy show panel, judges desk, audience laughing and clapping, talent show performance",
+                ["underwater ocean", "deep sea abyss", "ancient stone temple ruins", "outer space galaxy", "wild animal predator", "sad hospital", "dark graveyard", "nature forest"]
+            ),
             # Space & Cosmic Mysteries
             (
                 ("space", "star", "pulsar", "galaxy", "nebula", "cluster", "cosmos", "universe", "big bang", "supernova", "black hole", "celestial", "deep space", "antariksh"),
@@ -236,6 +242,9 @@ Guidelines:
   * The footage MUST be evaluated as an atmospheric, majestic, or thematic grand finale (e.g. ancient architecture, temple, fort, sunset, deep space, nature landscape, ancient ruins) that fits the overarching theme of the video.
   * DO NOT reject or penalize footage for lacking a subscribe button or bell icon.
   * Accept high-quality thematic finale visuals that fit the topic or historical setting.
+- SPECIAL RULE FOR COMEDY, STAND-UP, TALENT SHOWS & VIRAL ENTERTAINMENT:
+  * For comedy, standup, talent shows (e.g. India's Got Latent, Samay Raina, comedy club, roasting, judges panel), human performers, comedians on stage with microphones, audience laughing/clapping, and judges reacting ARE 100% VALID, INTENDED, AND EXPECTED!
+  * Do NOT reject them as 'unwanted_human_actor'. Accept on-stage comedy performers, laughing crowds, microphone close-ups, and talent show stage settings.
 - ZERO TOLERANCE ON RANDOM HUMANS / ACTORS IN DOCUMENTARY & SCIENCE SUBJECTS:
   Unless the narration or target subject explicitly describes a named human person, real interview, or living creator:
   * NO random actors, movie/TV scenes, people in rooms/trains/offices, or talking heads are permitted.
