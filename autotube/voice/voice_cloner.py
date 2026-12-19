@@ -699,7 +699,7 @@ class VoiceCloneEngine:
                 if not ok:
                     raise RuntimeError(f"Cloned voice synthesis failed on chunk {idx + 1}: {last_err}")
 
-                af_parts = ["highpass=f=60"]
+                af_parts = ["aresample=48000", "highpass=f=60"]
                 # Subtle organic pitch inflection for whispers/sighs/peaks without losing speaker identity
                 if abs(pitch_hz) >= 1:
                     pitch_factor = max(0.95, min(1.05, 1.0 + (pitch_hz * 0.004)))
@@ -710,7 +710,6 @@ class VoiceCloneEngine:
                 subprocess.run(
                     [
                         ffmpeg_exe, "-y", "-i", str(raw_dl),
-                        "-ar", "48000", "-ac", "2",
                         "-af", ",".join(af_parts),
                         "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
                         str(norm_wav),

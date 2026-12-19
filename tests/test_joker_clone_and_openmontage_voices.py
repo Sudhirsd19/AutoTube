@@ -528,10 +528,12 @@ def test_voice_clone_token_zerogpu_fails_over_to_anon_then_cpu_pocket_tts(tmp_pa
             out_cpu,
             voice="joker_clone",
             rate="-15%",
+            pitch="-4Hz",
             language="en",
             allow_fallback=False,
         )
         assert res_cpu.audio_path == out_cpu and out_cpu.exists()
+        assert res_cpu.duration_seconds >= 0.75  # 24kHz source at -15% must never chipmunk-halve (~0.39s)
         assert len(posted) == 1
         assert "[sigh]" not in (posted[0][1]["input_text"] or "").lower()
 
