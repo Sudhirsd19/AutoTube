@@ -1,12 +1,14 @@
 import json
 import os
 import re
+import shutil
+import tempfile
 import time
 import random
 import socket
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 import yt_dlp
 
 from autotube.config import PROJECT_ROOT
@@ -17,6 +19,30 @@ YOUTUBE_CACHE_DIR = PROJECT_ROOT / "temp" / "youtube_clips"
 YOUTUBE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 USED_VIRAL_SHORTS_FILE = PROJECT_ROOT / "config" / "used_viral_shorts.json"
 
+_BOT_CHECK_MARKERS = (
+    "sign in to confirm you",
+    "not a bot",
+    "login_required",
+    "confirm your age",
+    "cookies are no longer valid",
+)
+
+
+class _QuietYtdlpLogger:
+    """Suppress intermediate yt-dlp stderr spam while capturing the latest error message."""
+
+    def __init__(self) -> None:
+        self.last_error: str = ""
+
+    def debug(self, msg: str) -> None:
+        pass
+
+    def warning(self, msg: str) -> None:
+        pass
+
+    def error(self, msg: str) -> None:
+        self.last_error = str(msg or "").strip()
+
 
 class YouTubeHarvester:
     """Acquires, filters, and transforms viral social clips with 100% anti-copyright protection."""
@@ -25,6 +51,7 @@ class YouTubeHarvester:
         self.cache_dir = YOUTUBE_CACHE_DIR
         self.tracker_file = USED_VIRAL_SHORTS_FILE
         self.used_video_ids: Set[str] = set()
+        self._last_download_error: str = ""
         self._load_used_history()
 
     def _load_used_history(self) -> None:
@@ -141,6 +168,224 @@ class YouTubeHarvester:
         return None
 
     @staticmethod
+    def resolve_cookies_file() -> Optional[Path]:
+        """Locate the configured Netscape YouTube cookies file if present and non-empty."""
+        cookie_env = os.getenv("YTDLP_COOKIES_FILE", "").strip()
+        candidates = [
+            Path(cookie_env) if cookie_env else None,
+            PROJECT_ROOT / "config" / "youtube_cookies.txt",
+            Path.home() / ".config" / "yt-dlp" / "cookies.txt",
+            Path("/home/opc/AutoTube/config/youtube_cookies.txt"),
+        ]
+        for p in candidates:
+            if p and p.is_file() and p.stat().st_size > 20:
+                return p
+        return None
+
+    @classmethod
+    def inspect_cookies_file(cls, cookie_path: Optional[Path] = None) -> Dict[str, Any]:
+        """Inspect Netscape cookies.txt for active YouTube/Google login session cookies."""
+        target = cookie_path or cls.resolve_cookies_file()
+        if not target or not target.is_file():
+            return {
+                "exists": False,
+                "path": str(target) if target else "",
+                "total": 0,
+                "has_login_cookies": False,
+                "has_3p_only": False,
+                "present_keys": [],
+                "missing_keys": ["LOGIN_INFO", "SID", "SAPISID", "__Secure-1PSID"],
+                "summary": "No youtube_cookies.txt file found.",
+            }
+
+        names: Set[str] = set()
+        total = 0
+        try:
+            for raw_line in target.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split("\t")
+                if len(parts) >= 7:
+                    total += 1
+                    names.add(parts[5].strip())
+        except Exception as exc:
+            return {
+                "exists": True,
+                "path": str(target),
+                "total": 0,
+                "has_login_cookies": False,
+                "has_3p_only": False,
+                "present_keys": [],
+                "missing_keys": ["LOGIN_INFO", "SID", "SAPISID", "__Secure-1PSID"],
+                "summary": f"Could not parse cookies file: {exc}",
+            }
+
+        key_1p = ("LOGIN_INFO", "SID", "SAPISID", "HSID", "SSID", "APISID", "__Secure-1PSID", "__Secure-1PAPISID")
+        key_3p = ("__Secure-3PSID", "__Secure-3PAPISID", "__Secure-3PSIDTS")
+        has_login = (
+            "LOGIN_INFO" in names
+            or ("SID" in names and "SAPISID" in names)
+            or ("__Secure-1PSID" in names and "__Secure-1PAPISID" in names)
+        )
+        has_3p = any(k in names for k in key_3p)
+        missing = [k for k in ("LOGIN_INFO", "SID", "SAPISID", "__Secure-1PSID") if k not in names]
+        present = sorted(k for k in (key_1p + key_3p) if k in names)
+
+        if has_login:
+            summary = f"Logged-in YouTube cookies present ({total} total cookies)."
+        elif has_3p:
+            summary = (
+                "Cookies file only has 3rd-party/visitor cookies (missing LOGIN_INFO, SID, SAPISID, __Secure-1PSID); "
+                "YouTube treats this session as logged out."
+            )
+        else:
+            summary = f"No YouTube authentication cookies found ({total} cookie entries)."
+
+        return {
+            "exists": True,
+            "path": str(target),
+            "total": total,
+            "has_login_cookies": has_login,
+            "has_3p_only": bool(has_3p and not has_login),
+            "present_keys": present,
+            "missing_keys": missing,
+            "summary": summary,
+        }
+
+    @staticmethod
+    def _detect_js_runtimes() -> Dict[str, Dict[str, str]]:
+        """Detect available JavaScript runtimes (deno, node) for YouTube EJS challenges."""
+        runtimes: Dict[str, Dict[str, str]] = {}
+        deno_path = shutil.which("deno") or next(
+            (p for p in ("/usr/local/bin/deno", "/root/.deno/bin/deno", str(Path.home() / ".deno" / "bin" / "deno")) if os.path.exists(p)),
+            None,
+        )
+        if deno_path:
+            runtimes["deno"] = {"path": deno_path}
+        node_path = shutil.which("node") or next(
+            (p for p in ("/usr/bin/node", "/usr/local/bin/node") if os.path.exists(p)),
+            None,
+        )
+        if node_path:
+            runtimes["node"] = {"path": node_path}
+        return runtimes
+
+    @staticmethod
+    def is_bot_check_error(exc_or_msg: Any) -> bool:
+        """Return True if an exception message indicates a YouTube bot/login block."""
+        msg = str(exc_or_msg or "").lower()
+        return any(marker in msg for marker in _BOT_CHECK_MARKERS)
+
+    @classmethod
+    def build_ytdlp_base_opts(
+        cls,
+        cookie_copy_dir: Optional[Path] = None,
+        use_proxy: bool = False,
+        quiet_logger: bool = True,
+    ) -> Dict[str, Any]:
+        """Build shared yt-dlp options with EJS support, JS runtimes, optional proxy, and safe cookie copy."""
+        opts: Dict[str, Any] = {
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "remote_components": {"ejs:github"},
+        }
+        if quiet_logger:
+            opts["logger"] = _QuietYtdlpLogger()
+        js_runtimes = cls._detect_js_runtimes()
+        if js_runtimes:
+            opts["js_runtimes"] = js_runtimes
+
+        cookie_src = cls.resolve_cookies_file()
+        if cookie_src:
+            if cookie_copy_dir:
+                cookie_copy_dir.mkdir(parents=True, exist_ok=True)
+                snap = cookie_copy_dir / f"yt_cookies_{int(time.time() * 1000)}.txt"
+                shutil.copy2(cookie_src, snap)
+                opts["cookiefile"] = str(snap)
+            else:
+                opts["cookiefile"] = str(cookie_src)
+
+        if use_proxy:
+            proxy = cls.get_proxy_url()
+            if proxy:
+                opts["proxy"] = proxy
+        return opts
+
+    @classmethod
+    def download_url_resilient(
+        cls,
+        url: str,
+        out_template: str,
+        formats: Sequence[str],
+        timeout_seconds: int = 30,
+        ffmpeg_location: Optional[str] = None,
+        merge_output_format: Optional[str] = "mp4",
+        retries: int = 2,
+        max_filesize_bytes: Optional[int] = None,
+        max_duration_seconds: Optional[int] = None,
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        """Download a URL trying Direct and Proxy fallback profiles cleanly without mutating master cookies."""
+        proxy_url = cls.get_proxy_url()
+        has_cookies = cls.resolve_cookies_file() is not None
+        strategies: List[Tuple[str, bool]] = [("direct", False)]
+        if proxy_url:
+            strategies.append(("proxy", True))
+
+        last_err: str = ""
+        part_parent = Path(out_template).parent
+        part_prefix = Path(out_template).name.split(".")[0]
+
+        with tempfile.TemporaryDirectory(prefix="ytdl_ctx_") as tmp_s:
+            tmp_dir = Path(tmp_s)
+            for idx, (label, use_proxy) in enumerate(strategies):
+                base_opts = cls.build_ytdlp_base_opts(
+                    cookie_copy_dir=tmp_dir / f"ctx_{idx}" if has_cookies else None,
+                    use_proxy=use_proxy,
+                    quiet_logger=True,
+                )
+                base_opts.update({
+                    "outtmpl": out_template,
+                    "socket_timeout": timeout_seconds,
+                    "retries": retries,
+                })
+                if max_filesize_bytes and int(max_filesize_bytes) > 0:
+                    base_opts["max_filesize"] = int(max_filesize_bytes)
+                if max_duration_seconds and int(max_duration_seconds) > 0:
+                    base_opts["match_filter"] = yt_dlp.utils.match_filter_func(
+                        f"!is_live & duration <= {int(max_duration_seconds)}"
+                    )
+                if ffmpeg_location:
+                    base_opts["ffmpeg_location"] = ffmpeg_location
+                if merge_output_format:
+                    base_opts["merge_output_format"] = merge_output_format
+
+                for fmt in formats:
+                    ydl_opts = {**base_opts, "format": fmt}
+                    try:
+                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                            info = ydl.extract_info(url, download=True)
+                        return (info if isinstance(info, dict) else {}), None
+                    except Exception as exc:
+                        err_logger = getattr(ydl_opts.get("logger"), "last_error", "")
+                        last_err = str(exc or err_logger)
+                        for p in part_parent.glob(f"{part_prefix}*.part"):
+                            try:
+                                p.unlink()
+                            except Exception:
+                                pass
+                        # Retrying alternate formats on the same bot-blocked IP is wasted work; try next network path.
+                        if cls.is_bot_check_error(last_err):
+                            break
+
+        if cls.is_bot_check_error(last_err):
+            c_info = cls.inspect_cookies_file()
+            if not c_info["exists"] or not c_info["has_login_cookies"]:
+                last_err = f"{last_err} | Cookie check: {c_info['summary']}"
+        return None, last_err or "yt-dlp download failed across all strategies."
+
+    @staticmethod
     def enrich_character_query(query: str) -> str:
         """Enrich short/character queries with authentic identifiers to prevent fake lookalikes and mimicry."""
         if not query:
@@ -218,7 +463,10 @@ class YouTubeHarvester:
         banned_terms = [
             "mimicry", "acting", "lookalike", "look-alike", "humshakal", "duplicate",
             "parody", "cosplay", "face swap", "filter", "roast", "nakal", "makeup",
-            "dressup", "copycat", "impersonat", "fake", "deepfake"
+            "dressup", "copycat", "impersonat", "fake", "deepfake",
+            "sermon", "bible", "church", "god's word", "priscilla shirer", "swayamvar",
+            "princess story", "moral story", "bedtime story", "nursery rhyme",
+            "minecraft", "roblox", "gta ", "fortnite", "free fire",
         ]
         if any(term in t_low for term in banned_terms):
             return True
@@ -264,25 +512,33 @@ class YouTubeHarvester:
         search_term = f"{enriched_q} shorts {negative_filters}" if "documentary" not in enriched_q.lower() else f"{enriched_q} {negative_filters}"
         print_info(f"🔎 [YouTube Harvester] Searching authentic viral clips for: '{enriched_q}'...")
 
-        ffmpeg_exe = get_ffmpeg_path()
-        ydl_opts: Dict[str, Any] = {
-            "quiet": True,
-            "no_warnings": True,
-            "extract_flat": "in_playlist",
-            "default_search": "ytsearch35",
-            "socket_timeout": 15,
-            "noplaylist": True,
-        }
-        proxy = self.get_proxy_url()
-        if proxy:
-            ydl_opts["proxy"] = proxy
-
         candidates: List[Dict[str, Any]] = []
 
         try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                res = ydl.extract_info(search_term, download=False)
-                entries = res.get("entries") or []
+            with tempfile.TemporaryDirectory(prefix="ytdl_search_") as tmp_s:
+                ydl_opts = self.build_ytdlp_base_opts(
+                    cookie_copy_dir=Path(tmp_s),
+                    use_proxy=False,
+                    quiet_logger=True,
+                )
+                ydl_opts.update({
+                    "extract_flat": "in_playlist",
+                    "default_search": "ytsearch35",
+                    "socket_timeout": 15,
+                })
+                res = None
+                try:
+                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                        res = ydl.extract_info(search_term, download=False)
+                except Exception:
+                    proxy = self.get_proxy_url()
+                    if proxy:
+                        ydl_opts["proxy"] = proxy
+                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                            res = ydl.extract_info(search_term, download=False)
+                    else:
+                        raise
+                entries = (res or {}).get("entries") or []
 
                 for entry in entries:
                     if not entry:
@@ -291,9 +547,10 @@ class YouTubeHarvester:
                     title = entry.get("title") or "Viral Clip"
                     duration = float(entry.get("duration") or 0.0)
                     view_count = int(entry.get("view_count") or 0)
+                    is_live = bool(entry.get("is_live")) or str(entry.get("live_status") or "").lower() == "is_live"
 
                     url = entry.get("url") or (f"https://www.youtube.com/watch?v={v_id}" if v_id else "")
-                    if not url or not v_id:
+                    if not url or not v_id or is_live or duration > 600.0:
                         continue
 
                     # STRICT AUTHENTICITY GUARD: Reject mimicry, acting reels, and lookalikes
@@ -314,10 +571,21 @@ class YouTubeHarvester:
                         "views": view_count,
                     })
 
+                query_stop = {
+                    "shorts", "short", "video", "clip", "footage", "real", "4k", "hd",
+                    "documentary", "viral", "scenes", "best", "the", "and", "for", "with", "into",
+                }
+                q_tokens = {
+                    t for t in re.findall(r"[a-zA-Z0-9]{3,}", enriched_q.lower())
+                    if t not in query_stop
+                }
+
                 def score_short(c: Dict[str, Any]) -> tuple:
                     d = float(c.get("duration") or 0.0)
                     views = int(c.get("views") or 0)
                     t_low = (c.get("title") or "").lower()
+                    title_tokens = set(re.findall(r"[a-zA-Z0-9]{3,}", t_low))
+                    rel_overlap = len(q_tokens & title_tokens) if q_tokens else 0
                     has_tag = any(x in t_low for x in ["#short", "short", "shorts", "reel"])
 
                     req_min = 3.0
@@ -336,7 +604,15 @@ class YouTubeHarvester:
                     else:
                         dur_rank = 0
 
-                    return (dur_rank, 1 if has_tag else 0, views)
+                    return (rel_overlap, dur_rank, 1 if has_tag else 0, views)
+
+                if q_tokens and len(q_tokens) >= 2:
+                    matched = [
+                        c for c in candidates
+                        if len(q_tokens & set(re.findall(r"[a-zA-Z0-9]{3,}", (c.get("title") or "").lower()))) >= 1
+                    ]
+                    if matched:
+                        candidates = matched
 
                 candidates.sort(key=score_short, reverse=True)
 
@@ -351,60 +627,52 @@ class YouTubeHarvester:
         output_path: Path,
         timeout_seconds: int = 40,
         include_audio: bool = True,
-        max_duration: Optional[int] = None
+        max_duration: Optional[int] = None,
+        max_filesize_bytes: Optional[int] = None,
     ) -> Optional[Path]:
-        """Download raw video stream via yt-dlp with proxy & strict timeout."""
+        """Download raw video stream via yt-dlp with cookies, EJS runtime & proxy fallback."""
         target_url = url_or_id if self.is_url(url_or_id) else f"https://www.youtube.com/watch?v={url_or_id}"
         ffmpeg_exe = get_ffmpeg_path()
-
+        output_path.parent.mkdir(parents=True, exist_ok=True)
         out_template = str(output_path.with_suffix("")) + ".%(ext)s"
 
-        import shutil
-        node_path = shutil.which("node") or ("/usr/bin/node" if os.path.exists("/usr/bin/node") else None)
-
-        fmt = (
-            "bestvideo[height<=1080][ext=mp4]+bestaudio/best[height<=1080]/bestvideo+bestaudio/best"
+        formats = (
+            [
+                "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]",
+                "bestvideo+bestaudio/best",
+                "best",
+            ]
             if include_audio
-            else "bestvideo[height<=1440][ext=mp4]/bestvideo[height<=1080][ext=mp4]/bestvideo[height<=1080]/bestvideo/best"
+            else [
+                "bestvideo[height<=1080][ext=mp4]/bestvideo[height<=1080]/best[height<=1080]/bestvideo",
+                "best[height<=720]/best",
+            ]
         )
 
-        ydl_opts: Dict[str, Any] = {
-            "format": fmt,
-            "outtmpl": out_template,
-            "quiet": True,
-            "no_warnings": True,
-            "ffmpeg_location": ffmpeg_exe,
-            "socket_timeout": timeout_seconds,
-            "noplaylist": True,
-            "extractor_args": {
-                "youtube": {
-                    "player_client": ["android", "web"]
-                }
-            }
-        }
-        proxy = self.get_proxy_url()
-        if proxy:
-            ydl_opts["proxy"] = proxy
-        if node_path:
-            ydl_opts["js_runtimes"] = {"node": {"path": node_path}}
+        self._last_download_error = ""
+        _, err = self.download_url_resilient(
+            url=target_url,
+            out_template=out_template,
+            formats=formats,
+            timeout_seconds=timeout_seconds,
+            ffmpeg_location=ffmpeg_exe,
+            merge_output_format="mp4",
+            max_filesize_bytes=max_filesize_bytes,
+            max_duration_seconds=max_duration,
+        )
+        if err:
+            self._last_download_error = err
+            print_warning(f"Download failed for {target_url}: {err}")
+            return None
 
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                ydl.download([target_url])
+        if output_path.exists() and output_path.stat().st_size > 10000:
+            return output_path
 
-            # Check for downloaded output
-            if output_path.exists() and output_path.stat().st_size > 10000:
-                return output_path
-
-            # If extension changed to .mkv, .webm or other, locate it
-            parent_dir = output_path.parent
-            stem = output_path.stem
-            for f in parent_dir.glob(f"{stem}.*"):
-                if f.is_file() and f.suffix.lower() in {".mp4", ".mkv", ".webm", ".mov"} and f.stat().st_size > 10000:
-                    return f
-
-        except Exception as exc:
-            print_warning(f"Download failed for {target_url}: {exc}")
+        parent_dir = output_path.parent
+        stem = output_path.stem
+        for f in parent_dir.glob(f"{stem}.*"):
+            if f.is_file() and f.suffix.lower() in {".mp4", ".mkv", ".webm", ".mov"} and f.stat().st_size > 10000:
+                return f
 
         return None
 
@@ -421,45 +689,77 @@ class YouTubeHarvester:
             return None
 
         ffmpeg_exe = get_ffmpeg_path()
-        total_duration = get_media_duration(input_path)
+        total_duration = float(get_media_duration(input_path) or 0.0)
+        speed_factor = 1.04
+        src_read_dur = max(duration * speed_factor + 0.5, duration + 0.6)
 
         if start_time is None:
-            if total_duration > (duration + 3.0):
+            if total_duration > (src_read_dur + 3.0):
                 earliest = max(1.0, total_duration * 0.15)
-                latest = max(earliest, total_duration * 0.65 - duration)
+                latest = max(earliest, total_duration * 0.65 - src_read_dur)
                 start_time = random.uniform(earliest, latest)
+            elif total_duration > (src_read_dur + 0.5):
+                start_time = 0.4
             else:
-                start_time = 0.5 if total_duration > (duration + 0.5) else 0.0
+                start_time = 0.0
+
+        need_loop = total_duration <= 0.1 or (total_duration - start_time) < src_read_dur
+        if need_loop:
+            start_time = 0.0
 
         target_w = 1080 if orientation == "portrait" else 1920
         target_h = 1920 if orientation == "portrait" else 1080
 
+        from autotube.media.visual_quality_gate import VisualQualityGate
+
+        crop_filter = VisualQualityGate.detect_letterbox_crop(input_path)
         in_w, in_h = get_media_dimensions(input_path)
-        is_landscape = (in_w / max(1, in_h)) >= 1.05
+        eff_w, eff_h = in_w, in_h
+        crop_prefix = ""
+        if crop_filter:
+            try:
+                cw, ch, cx, cy = [int(v) for v in crop_filter.split(":")]
+                if cw >= 120 and ch >= 120 and (cw < int(in_w * 0.96) or ch < int(in_h * 0.96)):
+                    eff_w, eff_h = cw, ch
+                    crop_prefix = f"crop={crop_filter},"
+            except Exception:
+                crop_prefix = ""
+
+        is_landscape = (eff_w / max(1, eff_h)) >= 1.15
+
+        input_args = (
+            ["-stream_loop", "-1", "-i", str(input_path)]
+            if need_loop
+            else ["-ss", f"{start_time:.2f}", "-i", str(input_path)]
+        )
 
         if orientation == "portrait" and is_landscape:
-            # CINEMATIC FULL-FRAME 9:16 COVER:
-            # Scale video to fill 100% of 1080x1920 vertical canvas edge-to-edge.
-            # ZERO blurry letterbox bars! Subject fills the screen in crisp high definition.
-            filter_str = (
-                f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                f"crop={target_w}:{target_h},"
-                f"setpts=PTS/1.04,"
-                f"eq=contrast=1.06:brightness=0.01:saturation=1.08"
+            # ADAPTIVE BLUR-BACKDROP CANVAS:
+            # Strip any baked-in black bars first, then show 100% of the wide scene width
+            # over a soft dark blurred matching backdrop with zero hard black letterbox bars!
+            filter_complex_str = (
+                f"[0:v]{crop_prefix}split=2[vbg][vfg];"
+                f"[vbg]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                f"crop={target_w}:{target_h},boxblur=24:5,eq=brightness=-0.10:saturation=1.12,setsar=1[bg];"
+                f"[vfg]scale={target_w}:-2:flags=lanczos,setsar=1[fg];"
+                "[bg][fg]overlay=0:(H-h)/2:shortest=1,"
+                "setpts=PTS/1.04,"
+                "eq=contrast=1.06:brightness=0.01:saturation=1.08,"
+                "fps=30,format=yuv420p[outv]"
             )
             cmd = [
                 ffmpeg_exe, "-y",
-                "-ss", str(start_time),
-                "-t", str(duration),
-                "-i", str(input_path),
-                "-vf", filter_str,
+                *input_args,
+                "-filter_complex", filter_complex_str,
+                "-map", "[outv]",
+                "-t", f"{duration:.2f}",
                 "-an",
                 "-c:v", "libx264",
                 "-pix_fmt", "yuv420p",
-                "-preset", "medium",
-                "-crf", "18",
+                "-preset", "fast",
+                "-crf", "20",
                 "-movflags", "+faststart",
-                str(output_path)
+                str(output_path),
             ]
         else:
             filter_str = (
@@ -469,25 +769,25 @@ class YouTubeHarvester:
                 f"scale={target_w}:{target_h},"
                 f"setpts=PTS/1.04,"
                 f"eq=contrast=1.05:brightness=0.01:saturation=1.06,"
-                f"noise=c0s=2:allf=t"
+                f"noise=c0s=2:allf=t,"
+                f"fps=30,format=yuv420p"
             )
             cmd = [
                 ffmpeg_exe, "-y",
-                "-ss", str(start_time),
-                "-t", str(duration),
-                "-i", str(input_path),
+                *input_args,
                 "-vf", filter_str,
+                "-t", f"{duration:.2f}",
                 "-an",
                 "-c:v", "libx264",
                 "-pix_fmt", "yuv420p",
-                "-preset", "medium",
-                "-crf", "18",
+                "-preset", "fast",
+                "-crf", "20",
                 "-movflags", "+faststart",
-                str(output_path)
+                str(output_path),
             ]
 
         try:
-            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25)
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=45)
             if res.returncode == 0 and output_path.exists() and output_path.stat().st_size > 20000:
                 return output_path
         except Exception as exc:
@@ -706,6 +1006,7 @@ class YouTubeHarvester:
             if not candidates and character_hint and isinstance(character_hint, str) and character_hint.strip():
                 candidates = self.search_top_shorts(character_hint.strip(), limit=5, target_orientation=orientation)
 
+            bot_blocks = 0
             for cand in candidates:
                 v_id = cand["id"]
                 if v_id in self.used_video_ids:
@@ -715,8 +1016,19 @@ class YouTubeHarvester:
                     f"🎬 [YouTube Harvester] Trying candidate '{cand['title'][:45]}' "
                     f"({cand['views']:,} views) for scene {scene_index + 1}..."
                 )
-                raw_downloaded = self.download_raw_video(cand["url"], raw_temp, include_audio=False)
+                raw_downloaded = self.download_raw_video(
+                    cand["url"],
+                    raw_temp,
+                    include_audio=False,
+                    max_duration=600,
+                    max_filesize_bytes=120 * 1024 * 1024,
+                )
                 if not raw_downloaded or not raw_downloaded.exists():
+                    if self.is_bot_check_error(self._last_download_error):
+                        bot_blocks += 1
+                        if bot_blocks >= 2:
+                            print_warning("⚠️ [YouTube Harvester] Multiple bot-check blocks detected; skipping remaining YT candidates for this scene.")
+                            break
                     continue
 
                 transformed = self.transform_clip_anti_copyright(

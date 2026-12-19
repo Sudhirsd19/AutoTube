@@ -55,8 +55,13 @@ class BackgroundMusicManager:
             cat = "space"
         elif any(w in text for w in ("history", "bharat", "king", "emperor", "war", "battle", "empire", "ancient rome")):
             cat = "history"
+        elif any(w in text for w in (
+            "dark_mindset", "dark mindset", "dark_psychology", "noir", "joker",
+            "stoic", "sigma", "self-respect", "cold truth", "silence", "bateman", "shelby",
+        )):
+            cat = "noir_piano"
         elif any(w in text for w in ("psychology", "manipulation", "mind", "subconscious", "brain", "trick")):
-            cat = "psychology"
+            cat = "noir_piano" if (self.assets_dir / "noir_piano").exists() else "psychology"
         elif any(w in text for w in ("mystery", "sphinx", "pyramid", "tomb", "atlantis", "anomal")):
             cat = "mystery"
 
@@ -89,10 +94,12 @@ class BackgroundMusicManager:
         """Mix speech voiceover with background music, hook SFX, and micro-transition cut whooshes."""
         import random
 
-        # Calm, subtle, voice-friendly ambient volume (default: 0.03 - guarantees crystal clear speech)
+        # Calm, subtle, voice-friendly ambient volume (allow richer piano mix in noir mode)
         volume = music_volume if music_volume is not None else (self.music_volume or 0.03)
-        if volume > 0.045:
-            volume = 0.03  # Strict safety clamp to prevent voice drowning
+        is_noir = bool(music_path and "noir_piano" in str(music_path).lower()) or (niche or "").lower().startswith("dark_")
+        max_safe_vol = 0.24 if is_noir else 0.045
+        if volume > max_safe_vol:
+            volume = 0.18 if is_noir else 0.03  # Strict safety clamp to prevent voice drowning
 
         # If explicit 'none', skip BGM. Otherwise if no music specified, pick subject-matched BGM
         if str(music_path).lower() in ("none", "false", "off") or (isinstance(music_path, Path) and music_path.name.lower() == "none"):

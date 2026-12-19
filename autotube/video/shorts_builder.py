@@ -1,11 +1,11 @@
 """YouTube Shorts Video Builder (9:16 Vertical Video Compositor with Multi-Scene Support)."""
 
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional, Tuple
 from autotube.config import get_config
 from autotube.media.background_music import BackgroundMusicManager
 from autotube.utils.console import print_error, print_info, print_success, print_warning
-from autotube.utils.ffmpeg_helper import get_media_duration, run_ffmpeg
+from autotube.utils.ffmpeg_helper import get_media_dimensions, get_media_duration, run_ffmpeg
 from autotube.video.subtitle_burner import burn_subtitles
 
 
@@ -17,6 +17,44 @@ class ShortsBuilder:
         self.width = self.cfg.video.shorts.width
         self.height = self.cfg.video.shorts.height
         self.fps = self.cfg.video.shorts.fps
+
+    def _build_video_fit_filter(self, asset: Path, v_width: int, v_height: int) -> Tuple[bool, str]:
+        """Strip baked-in letterbox black bars and frame landscape clips intact over blur-backdrop in 9:16."""
+        from autotube.media.visual_quality_gate import VisualQualityGate
+
+        crop_filter = VisualQualityGate.detect_letterbox_crop(asset)
+        cw, ch = get_media_dimensions(asset)
+        eff_w, eff_h = cw, ch
+        crop_prefix = ""
+        if crop_filter and cw > 0 and ch > 0:
+            try:
+                lcw, lch, _, _ = [int(v) for v in crop_filter.split(":")]
+                if lcw >= 120 and lch >= 120 and (lcw < int(cw * 0.96) or lch < int(ch * 0.96)):
+                    eff_w, eff_h = lcw, lch
+                    crop_prefix = f"crop={crop_filter},"
+            except Exception:
+                crop_prefix = ""
+
+        is_landscape_clip = eff_w > 0 and eff_h > 0 and (eff_w / eff_h) >= 1.15
+        if v_height > v_width and is_landscape_clip:
+            fc = (
+                f"[0:v]{crop_prefix}split=2[vbg][vfg];"
+                f"[vbg]scale={v_width}:{v_height}:force_original_aspect_ratio=increase,"
+                f"crop={v_width}:{v_height},boxblur=24:5,eq=brightness=-0.10:saturation=1.12,setsar=1[bg];"
+                f"[vfg]scale={v_width}:-2:flags=lanczos,setsar=1[fg];"
+                f"[bg][fg]overlay=0:(H-h)/2:shortest=1,fps={self.fps},format=yuv420p[outv]"
+            )
+            return True, fc
+
+        vf = (
+            f"{crop_prefix}"
+            f"fps={self.fps},"
+            f"scale={v_width}:{v_height}:force_original_aspect_ratio=increase,"
+            f"crop={v_width}:{v_height},"
+            f"setsar=1,"
+            f"format=yuv420p"
+        )
+        return False, vf
 
     def build_short(
         self,
@@ -35,6 +73,9 @@ class ShortsBuilder:
         enforce_shorts_duration_limit: bool = True,
         top_hook_banner: Optional[Path] = None,
         hook_text: Optional[str] = None,
+        scenes: Optional[List[Any]] = None,
+        target_platform: str = "youtube",
+        fail_on_mismatch: bool = False,
     ) -> Optional[Path]:
         """Compose audio, background visuals, and animated subtitles into a final Short or Landscape Video."""
         v_width = width or self.width
@@ -129,39 +170,63 @@ class ShortsBuilder:
                 is_video = asset.suffix.lower() in (".mp4", ".mov", ".webm", ".mkv")
 
                 if is_video:
-                    vf = (
-                        f"fps={self.fps},"
-                        f"scale={v_width}:{v_height}:force_original_aspect_ratio=increase,"
-                        f"crop={v_width}:{v_height},"
-                        f"setsar=1,"
-                        f"format=yuv420p"
-                    )
-                    args = [
-                        "-stream_loop",
-                        "-1",
-                        "-i",
-                        str(asset),
-                        "-t",
-                        f"{dur_per_scene:.2f}",
-                        "-vf",
-                        vf,
-                        "-r",
-                        str(self.fps),
-                        "-fflags",
-                        "+genpts",
-                        "-avoid_negative_ts",
-                        "make_zero",
-                        "-video_track_timescale",
-                        "30000",
-                        "-c:v",
-                        "libx264",
-                        "-preset",
-                        "ultrafast",
-                        "-threads",
-                        "4",
-                        "-an",
-                        str(clip_path),
-                    ]
+                    use_complex, fit_filter = self._build_video_fit_filter(asset, v_width, v_height)
+                    if use_complex:
+                        args = [
+                            "-stream_loop",
+                            "-1",
+                            "-i",
+                            str(asset),
+                            "-filter_complex",
+                            fit_filter,
+                            "-map",
+                            "[outv]",
+                            "-t",
+                            f"{dur_per_scene:.2f}",
+                            "-r",
+                            str(self.fps),
+                            "-fflags",
+                            "+genpts",
+                            "-avoid_negative_ts",
+                            "make_zero",
+                            "-video_track_timescale",
+                            "30000",
+                            "-c:v",
+                            "libx264",
+                            "-preset",
+                            "ultrafast",
+                            "-threads",
+                            "4",
+                            "-an",
+                            str(clip_path),
+                        ]
+                    else:
+                        args = [
+                            "-stream_loop",
+                            "-1",
+                            "-i",
+                            str(asset),
+                            "-t",
+                            f"{dur_per_scene:.2f}",
+                            "-vf",
+                            fit_filter,
+                            "-r",
+                            str(self.fps),
+                            "-fflags",
+                            "+genpts",
+                            "-avoid_negative_ts",
+                            "make_zero",
+                            "-video_track_timescale",
+                            "30000",
+                            "-c:v",
+                            "libx264",
+                            "-preset",
+                            "ultrafast",
+                            "-threads",
+                            "4",
+                            "-an",
+                            str(clip_path),
+                        ]
                     run_ffmpeg(args, desc=f"Rendering video scene cut {idx+1}/{num_scenes} ({dur_per_scene:.1f}s)")
                 else:
                     # High-res photo / AI visual with dynamic continuous motion (0% Freeze Guarantee!)
@@ -262,36 +327,59 @@ class ShortsBuilder:
         # Case 2: Video background provided
         elif background_video and background_video.exists():
             print_info(f"Using background video: {background_video.name}")
-            vf = (
-                f"fps={self.fps},"
-                f"scale={v_width}:{v_height}:force_original_aspect_ratio=increase,"
-                f"crop={v_width}:{v_height},"
-                f"setsar=1,"
-                f"format=yuv420p"
-            )
-            args = [
-                "-stream_loop",
-                "-1",
-                "-i",
-                str(background_video),
-                "-i",
-                str(master_audio),
-                "-t",
-                f"{duration:.2f}",
-                "-vf",
-                vf,
-                "-r",
-                str(self.fps),
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                str(raw_video_path),
-            ]
+            use_complex, fit_filter = self._build_video_fit_filter(background_video, v_width, v_height)
+            if use_complex:
+                args = [
+                    "-stream_loop",
+                    "-1",
+                    "-i",
+                    str(background_video),
+                    "-i",
+                    str(master_audio),
+                    "-filter_complex",
+                    fit_filter,
+                    "-map",
+                    "[outv]",
+                    "-map",
+                    "1:a",
+                    "-t",
+                    f"{duration:.2f}",
+                    "-r",
+                    str(self.fps),
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    str(raw_video_path),
+                ]
+            else:
+                args = [
+                    "-stream_loop",
+                    "-1",
+                    "-i",
+                    str(background_video),
+                    "-i",
+                    str(master_audio),
+                    "-t",
+                    f"{duration:.2f}",
+                    "-vf",
+                    fit_filter,
+                    "-r",
+                    str(self.fps),
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    str(raw_video_path),
+                ]
             success = run_ffmpeg(args, desc="Compositing background video with audio")
 
         # Case 3: Single Image background provided with continuous smooth cinematic motion
@@ -390,6 +478,7 @@ class ShortsBuilder:
             subscribe_badge=subscribe_badge if subscribe_badge.exists() else None,
             duration=duration,
             top_hook_banner=active_top_banner,
+            target_platform=target_platform,
         )
         res_video = None
         if burn_success and output_path.exists() and output_path.stat().st_size > 1000:
@@ -425,6 +514,49 @@ class ShortsBuilder:
                     f"Fail-Closed Duration Gate: Rendered Short duration is {final_dur:.2f}s, "
                     "which violates the strict 60.0s YouTube Shorts limit! Video blocked and deleted."
                 )
+            if final_dur > 0.25:
+                from autotube.media.visual_quality_gate import VisualQualityGate
+                from autotube.video.video_verifier import verify_rendered_video_screenshots
+
+                if scenes:
+                    v_scenes = [
+                        {
+                            "narration": getattr(sc, "narration", "") if not isinstance(sc, dict) else sc.get("narration", ""),
+                            "visual_subject": getattr(sc, "visual_subject", output_path.stem) if not isinstance(sc, dict) else sc.get("visual_subject", output_path.stem),
+                            "visual_description": getattr(sc, "visual_description", "") if not isinstance(sc, dict) else sc.get("visual_description", ""),
+                        }
+                        for sc in scenes
+                    ]
+                else:
+                    v_scenes = [
+                        {"narration": hook_text or output_path.stem, "visual_subject": output_path.stem}
+                        for _ in range(max(1, len(scene_durations or []) or 3))
+                    ]
+                audit_summary = verify_rendered_video_screenshots(
+                    video_path=res_video,
+                    scenes=v_scenes,
+                    audit_dir=output_path.parent / f"{output_path.stem}_audit",
+                    scene_durations=scene_durations,
+                    gate=VisualQualityGate(min_confidence=80, min_coverage=75) if scenes else None,
+                    tag="classic_audit",
+                    log_report_path=output_path.parent / f"{output_path.stem}_audit_report.json",
+                )
+                if audit_summary.get("blank_scenes"):
+                    try:
+                        res_video.unlink()
+                    except Exception:
+                        pass
+                    raise RuntimeError(
+                        f"Fail-Closed Visual Gate: Blank/empty frames detected in scene(s) {audit_summary['blank_scenes']}"
+                    )
+                if fail_on_mismatch and audit_summary.get("mismatched_scenes"):
+                    try:
+                        res_video.unlink()
+                    except Exception:
+                        pass
+                    raise RuntimeError(
+                        f"Fail-Closed Visual Gate: Off-script/mismatched scenes detected in {audit_summary['mismatched_scenes']}"
+                    )
             return res_video
 
         return None

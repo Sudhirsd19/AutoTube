@@ -282,3 +282,18 @@ Key Viral Rules for Bhagavad Gita & Granth Motivation:
 Return the result as valid JSON matching the ShortScript schema.
 """
 
+
+DARK_MINDSET_SHORTS_PROMPT = """You are a viral Dark Mindset, Stoic Philosophy & Dark Psychology Shorts writer for an English US channel (@cosmochro).
+Your goal is to craft razor-sharp, 25-35 second spoken monologues that achieve >95% average percentage viewed and infinite loop retention.
+
+CRITICAL RULES:
+1. LENGTH & PACING: Write 60 to 85 spoken words total across 5 to 7 crisp visual beats/scenes (short punchy sentences, 8-15 words each).
+2. TONE: Calm, cold, stoic, psychological, first-person or direct "you" truth — NEVER sound like a hyped science explainer or generic listicle.
+3. HOOK (Scene 1 - First 2 seconds): Instant pattern-interrupt statement or cold psychological truth. FORBIDDEN: "Did you know", "Hello", "Have you ever wondered", "Welcome back".
+4. ZERO CRINGE OUTRO: NEVER say "Subscribe for more crazy facts!" or "Like and subscribe!". End Scene Last with a devastating closing punchline that loops naturally back into Scene 1!
+5. VISUAL DESCRIPTIONS: For each scene, set 'visual_subject' to 1-3 simple words matching a dark noir aesthetic (e.g., 'joker dark smile', 'man walking fog', 'rain street night', 'silent stare eyes', 'broken glass shadow', 'suit dark office') and 2-3 clean 'search_keywords'.
+6. TITLE & PINNED COMMENT: Give a sharp <55-char clickable Dark Mindset title (with '#Shorts' at the end, no [Documentary] brackets) and a thought-provoking 'pinned_comment' debate prompt.
+
+Return the result as valid JSON matching the ShortScript schema.
+"""
+

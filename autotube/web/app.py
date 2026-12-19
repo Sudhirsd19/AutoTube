@@ -62,6 +62,10 @@ from autotube.media.cloud_video_gen import CloudVideoGenerator, CANONICAL_VIDEOS
 
 from autotube.utils.file_utils import sanitize_filename
 
+from autotube.utils.title_utils import format_youtube_title, truncate_at_word_boundary
+
+from autotube.utils.duplicate_guard import find_duplicate_publish, record_published_video
+
 from autotube.utils.console import print_info, print_success, print_warning, print_error
 
 
@@ -227,6 +231,7 @@ class CustomShortRequest(BaseModel):
 class SaveSlotsRequest(BaseModel):
 
     slots: List[Dict[str, Any]]
+    voice_speed: Optional[float] = None
 
     active_preset: Optional[str] = "custom"
 
@@ -287,6 +292,8 @@ class PublishLocalVideoRequest(BaseModel):
     thumbnail_filename: Optional[str] = None
 
     content_type: Optional[str] = "standard"
+
+    allow_duplicate: bool = False
 
 
 
@@ -358,19 +365,39 @@ class VoiceAuditionRequest(BaseModel):
 
     sample_text: Optional[str] = None
 
+    echo: int = 0
+
+    dynamics: str = "off"
+
+    model_id: Optional[str] = None
+
+    eq_mode: str = "clean"
+
+    language: str = "auto"
 
 
+class ScriptDynamicsRequest(BaseModel):
+
+    script_text: str
+
+    mode: str = "off"
+
+    language: str = "auto"
 
 
 class DirectorRenderRequest(BaseModel):
 
-    script_text: str
+    script_text: str = ""
 
-    title: str
+    title: str = "Dark Mindset Short #Shorts"
 
     voice: str = "hi_astro_vibes_male"
 
-    voice_speed: float = 1.05
+    voice_speed: float = 0.90
+
+    voice_echo: int = 0
+
+    voice_dynamics: str = "off"
 
     bgm_filename: Optional[str] = "auto"
 
@@ -397,6 +424,24 @@ class DirectorRenderRequest(BaseModel):
     target_platform: Optional[str] = "youtube"
 
     render_engine: Optional[str] = "openmontage"
+
+    custom_audio_path: Optional[str] = None
+
+    replica_url: Optional[str] = None
+
+    source_video_url: Optional[str] = None
+
+    character_name: Optional[str] = None
+
+    is_direct_clip: bool = False
+
+    preserve_original_voice: bool = True
+
+    noir_style: bool = False
+
+    target_duration: Optional[int] = 35
+
+    allow_duplicate: bool = False
 
 
 
@@ -435,6 +480,25 @@ class DirectorPublishRequest(BaseModel):
     content_type: Optional[str] = "standard"
 
     thumbnail_filename: Optional[str] = None
+
+    reference_url: Optional[str] = None
+
+    script_text: Optional[str] = None
+
+    allow_duplicate: bool = False
+
+
+class DuplicateCheckRequest(BaseModel):
+
+    filename: Optional[str] = None
+
+    title: Optional[str] = None
+
+    script_text: Optional[str] = None
+
+    replica_url: Optional[str] = None
+
+    channel: Optional[str] = "english"
 
 
 
@@ -522,17 +586,40 @@ LAST_DIRECTOR_RESULT: Dict[str, Any] = {}
 
 PUBLISH_TRACKER_FILE = PROJECT_ROOT / "config" / "local_publish_tracker.json"
 
+PUBLISHED_HISTORY_FILE = PROJECT_ROOT / "config" / "published_history.json"
+
+_DEFAULT_TRACKER_FILE = PUBLISH_TRACKER_FILE
+
+_DEFAULT_HISTORY_FILE = PUBLISHED_HISTORY_FILE
 
 
+def _resolve_tracker_file() -> Path:
+
+    if PUBLISH_TRACKER_FILE != _DEFAULT_TRACKER_FILE:
+
+        return PUBLISH_TRACKER_FILE
+
+    return PROJECT_ROOT / "config" / "local_publish_tracker.json"
+
+
+def _resolve_history_file() -> Path:
+
+    if PUBLISHED_HISTORY_FILE != _DEFAULT_HISTORY_FILE:
+
+        return PUBLISHED_HISTORY_FILE
+
+    return PROJECT_ROOT / "config" / "published_history.json"
 
 
 def _load_publish_tracker() -> Dict[str, Any]:
 
-    if PUBLISH_TRACKER_FILE.exists():
+    t_file = _resolve_tracker_file()
+
+    if t_file.exists():
 
         try:
 
-            with open(PUBLISH_TRACKER_FILE, "r", encoding="utf-8") as f:
+            with open(t_file, "r", encoding="utf-8") as f:
 
                 return json.load(f)
 
@@ -543,16 +630,102 @@ def _load_publish_tracker() -> Dict[str, Any]:
     return {}
 
 
-
-
-
 def _save_publish_tracker(data: Dict[str, Any]):
 
-    PUBLISH_TRACKER_FILE.parent.mkdir(parents=True, exist_ok=True)
+    t_file = _resolve_tracker_file()
 
-    with open(PUBLISH_TRACKER_FILE, "w", encoding="utf-8") as f:
+    t_file.parent.mkdir(parents=True, exist_ok=True)
+
+    with open(t_file, "w", encoding="utf-8") as f:
 
         json.dump(data, f, indent=2, ensure_ascii=False)
+
+
+def _get_cached_youtube_videos(channel: Optional[str]) -> Optional[List[Dict[str, Any]]]:
+
+    ch = (channel or "english").lower().strip()
+
+    cached = _VIDEOS_CACHE.get(ch)
+
+    if isinstance(cached, dict):
+
+        data = cached.get("data") or {}
+
+        vids = data.get("videos")
+
+        if isinstance(vids, list):
+
+            return vids
+
+    return None
+
+
+def _is_generic_studio_title(title: Optional[str]) -> bool:
+
+    t = (title or "").strip().lower()
+
+    return t in {
+
+        "",
+
+        "dark mindset",
+
+        "dark mindset #shorts",
+
+        "dark mindset short",
+
+        "dark mindset short #shorts",
+
+        "custom short",
+
+        "custom short #shorts",
+
+        "custom video",
+
+        "shorts",
+
+        "vedic short",
+
+    }
+
+
+def _find_ui_duplicate(
+
+    *,
+
+    filename: Optional[str] = None,
+
+    title: Optional[str] = None,
+
+    script_text: Optional[str] = None,
+
+    reference_url: Optional[str] = None,
+
+    channel: Optional[str] = "english",
+
+) -> Optional[Dict[str, Any]]:
+
+    safe_title = None if _is_generic_studio_title(title) else title
+
+    return find_duplicate_publish(
+
+        filename=filename,
+
+        title=safe_title,
+
+        script_text=script_text,
+
+        reference_url=reference_url,
+
+        channel=channel,
+
+        tracker_file=_resolve_tracker_file(),
+
+        history_file=_resolve_history_file(),
+
+        youtube_videos=_get_cached_youtube_videos(channel),
+
+    )
 
 
 
@@ -590,7 +763,7 @@ def _load_channels_config() -> Dict[str, Any]:
 
                 "default_privacy": "private",
 
-                "default_category": "28",
+                "default_category": "24",
 
             },
 
@@ -1885,7 +2058,8 @@ def run_autopilot_task(slot_id: Optional[str] = None):
                 if success:
                     log_event(f"✅ Facebook News Post completed: {result.get('title', '')}")
                 else:
-                    log_event(f"❌ Facebook News Post failed: {result.get('error', '')}")
+                    err_detail = result.get("facebook_error") or result.get("error") or "Unknown error"
+                    log_event(f"❌ Facebook News Post failed: {err_detail}")
                 return success
 
             active_niche = this_slot.get("niche", "mystery") if this_slot else "mixed"
@@ -2036,7 +2210,13 @@ def run_autopilot_task(slot_id: Optional[str] = None):
 async def get_autopilot_slots():
     data = _load_slots_config()
     try:
-        from autotube.scripting.trend_finder import get_day_wise_niche
+        from autotube.scripting.trend_finder import (
+            DAY_WISE_DARK_MINDSET_EN,
+            DAY_WISE_DARK_PSYCHOLOGY_EN,
+            TrendFinder,
+            get_day_wise_niche,
+            is_day_wise_niche,
+        )
         # Use IST (India Standard Time) as primary calendar reference for day-wise rotation
         tz_ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
         now_dt = datetime.datetime.now(tz_ist)
@@ -2062,19 +2242,28 @@ async def get_autopilot_slots():
                 pass
 
         hi_info = get_day_wise_niche(weekday_idx, language="hi")
-        en_info = get_day_wise_niche(weekday_idx, language="en")
+        en_mono = DAY_WISE_DARK_MINDSET_EN.get(weekday_idx % 7, {})
+        en_psych = DAY_WISE_DARK_PSYCHOLOGY_EN.get(weekday_idx % 7, {})
+        en_info = {
+            "niche": "dark_mindset",
+            "name": f"{en_mono.get('name', 'Dark Mindset')} + {en_psych.get('name', 'Dark Psychology')}",
+            "description": en_mono.get("description", ""),
+        }
         sat_hi_info = get_day_wise_niche(5, language="hi")
-        sat_en_info = get_day_wise_niche(5, language="en")
+        sat_en_info = DAY_WISE_DARK_MINDSET_EN.get(5, get_day_wise_niche(5, language="en"))
 
         data["today_day_name"] = today_day_name
         data["today_weekday"] = weekday_idx
         data["today_niches"] = {
             "hindi": hi_info,
             "english": en_info,
+            "english_monologue": en_mono,
+            "english_psychology": en_psych,
             "saturday_hindi": sat_hi_info,
             "saturday_english": sat_en_info,
         }
 
+        tf_helper = TrendFinder()
         slots = data.get("slots", [])
         for slot in slots:
             slot_id = slot.get("id", "")
@@ -2082,16 +2271,29 @@ async def get_autopilot_slots():
 
             if slot.get("format") == "fb_post" or slot.get("channel") == "facebook" or slot_id == "slot_fb_post":
                 slot["today_niche_key"] = "tech_ai_news"
-                slot["today_niche_name"] = "ट्रेंडिंग टेक, AI व स्पेस न्यूज़ (1080x1080 Card + Poll)"
+                slot["today_niche_name"] = "ट्रेंडिंग इंडिया, वर्ल्ड, टेक व AI न्यूज़ (1080x1080 Card + Poll)"
                 slot["today_topic"] = "डेली ब्रेकिंग न्यूज़ & AI अपडेट्स (Facebook Feed)"
                 continue
 
             is_hi = (slot.get("language") or "").lower() in ("hindi", "hi") or slot.get("channel") == "hindi"
             lang_code = "hi" if is_hi else "en"
-            niche_info = get_day_wise_niche(weekday_idx, language=lang_code)
-            
-            slot["today_niche_key"] = niche_info.get("niche")
-            slot["today_niche_name"] = niche_info.get("name")
+            raw_slot_niche = slot.get("niche", "")
+            raw_low = str(raw_slot_niche or "").lower()
+            if is_day_wise_niche(raw_slot_niche):
+                if (not is_hi) and ("dark_psychology" in raw_low or "dark psychology" in raw_low):
+                    slot["today_niche_key"] = "dark_psychology"
+                    slot["today_niche_name"] = f"🧠 Dark Psych: {en_psych.get('name', 'Dark Psychology')}"
+                elif (not is_hi) and ("dark_mindset" in raw_low or "dark mindset" in raw_low):
+                    slot["today_niche_key"] = "dark_mindset"
+                    slot["today_niche_name"] = f"🖤 Monologue: {en_mono.get('name', 'Dark Mindset')}"
+                else:
+                    niche_info = get_day_wise_niche(weekday_idx, language=lang_code, slot_id=slot_id)
+                    slot["today_niche_key"] = niche_info.get("niche")
+                    slot["today_niche_name"] = niche_info.get("name")
+            else:
+                canon_key, _ = tf_helper.resolve_niche(raw_slot_niche, language=lang_code, slot_id=slot_id)
+                slot["today_niche_key"] = canon_key
+                slot["today_niche_name"] = f"📌 Fixed: {raw_slot_niche}"
             slot["today_topic"] = paired_topics.get(slot_id, "")
     except Exception as exc:
         log_event(f"Error enriching autopilot slots with today's topic: {exc}")
@@ -2908,73 +3110,193 @@ async def purge_system_storage(req: StoragePurgeRequest):
 
 @app.get("/api/audio/preview/voice/{voice_name}")
 
-async def preview_voice(voice_name: str):
+async def preview_voice(
+    voice_name: str,
+    lang: Optional[str] = None,
+    echo: int = 0,
+    dynamics: str = "off",
+    model: str = "auto",
+    eq: str = "clean",
+):
 
-    v = voice_name.lower().strip()
+    from autotube.voice.audio_effects import get_cached_echo_preview_path, normalize_echo_level
+    from autotube.voice.dynamic_director import get_cached_dynamic_preview_path, normalize_dynamics_mode
+    from autotube.voice.gemini_tts import GeminiTTSEngine, is_gemini_voice_id
+    from autotube.voice.tts_engine import TTSEngine, is_explicit_elevenlabs_voice, parse_elevenlabs_spec
+    from autotube.voice.voice_cloner import VoiceCloneEngine, is_cloned_voice_id, resolve_clone_spec
 
     preview_dir = PROJECT_ROOT / "assets" / "previews" / "voices"
+    cache_dir = preview_dir / "openmontage_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    echo_val = normalize_echo_level(echo)
+    dyn_mode = normalize_dynamics_mode(dynamics)
+    want_noir = str(eq or "clean").strip().lower() == "noir"
 
+    def _serve_audio(dry_path: Path):
+        chosen = get_cached_echo_preview_path(dry_path, echo_val, preview_dir / "echo_cache") if echo_val > 0 else dry_path
+        return FileResponse(chosen, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+
+    v = voice_name.lower().strip()
+    if lang:
+        is_hi = lang.lower().strip().startswith("hi")
+    else:
+        is_hi = v.startswith("hi") or "hindi" in v or v in ("akashvani", "akashwani", "madhur", "swara")
+    lang_code = "hi" if is_hi else "en"
+
+    if dyn_mode != "off":
+        try:
+            dyn_voice_arg = voice_name
+            if model in ("eleven_v3", "eleven_multilingual_v2") and is_explicit_elevenlabs_voice(voice_name):
+                v_k, _, _ = parse_elevenlabs_spec(voice_name)
+                dyn_voice_arg = f"{'el_v3' if model == 'eleven_v3' else 'el_v2'}:{v_k}"
+            dyn_path = get_cached_dynamic_preview_path(
+                voice_name=dyn_voice_arg,
+                lang=lang_code,
+                dynamics_mode=dyn_mode,
+                cache_dir=preview_dir / "dynamics_cache",
+            )
+            if dyn_path and dyn_path.exists():
+                return _serve_audio(dyn_path)
+        except Exception as dyn_err:
+            log_event(f"Dynamic preview notice for {v}: {dyn_err}")
+
+    if v in ("voicestudio_cosmochro", "cosmochro_calm", "voicestudio_local"):
+
+        ref_p = PROJECT_ROOT / "assets" / "voice_references" / "cosmochro_calm_ref.mp3"
+
+        if ref_p.exists():
+
+            return _serve_audio(ref_p)
+
+    # 1. Cloned Voices (Joker Clone + user uploaded references) — cache to save ZeroGPU quota
+    if is_cloned_voice_id(v):
+        spec = resolve_clone_spec(voice_name)
+        safe_id = re.sub(r"[^a-zA-Z0-9_-]", "_", spec["id"].lower())
+        clone_target = cache_dir / f"{safe_id}_{lang_code}.mp3"
+        if clone_target.exists() and clone_target.stat().st_size > 1500:
+            return _serve_audio(clone_target)
+        sample_text = (
+            "असली ताकत शोर मचाने में नहीं होती... बल्कि उस खामोशी में होती है जब सबकी नज़रें आप पर टिक जाती हैं।"
+            if is_hi
+            else "They always underestimate the quietest mind in the room... right until everything changes."
+        )
+        try:
+            preview_dir.mkdir(parents=True, exist_ok=True)
+            cloner = VoiceCloneEngine(default_voice=voice_name)
+            cloner.synthesize(
+                text=sample_text,
+                output_audio_path=clone_target,
+                voice=voice_name,
+                language=lang_code,
+                allow_fallback=True,
+            )
+            if clone_target.exists() and clone_target.stat().st_size > 1500:
+                return _serve_audio(clone_target)
+        except Exception as clone_err:
+            clone_target.unlink(missing_ok=True)
+            log_event(f"Cloned voice preview error for {v}: {clone_err}")
+
+    # 2. Explicit ElevenLabs OpenMontage Voices (v3 / multilingual_v2, EN & HI) — bypass legacy stale Edge adam.mp3
+    has_el_key = bool((os.getenv("ELEVENLABS_API_KEY") or "").strip())
+    if is_explicit_elevenlabs_voice(v) and has_el_key:
+        v_key, parsed_model, _ = parse_elevenlabs_spec(voice_name, default_model="eleven_multilingual_v2")
+        chosen_model = model if model in ("eleven_v3", "eleven_multilingual_v2") else parsed_model
+        el_target = cache_dir / f"{v_key}_{chosen_model}_{lang_code}.mp3"
+        if el_target.exists() and el_target.stat().st_size > 1500:
+            return _serve_audio(el_target)
+        sample_text = (
+            "इतिहास हमेशा उन्हीं को याद रखता है जो तूफ़ान में भी शांत रहकर सही फैसला लेते हैं।"
+            if is_hi
+            else "Every empire begins in silence. While the world talks, the sharpest minds simply prepare."
+        )
+        try:
+            tts = TTSEngine(default_voice=v_key)
+            tts.synthesize(
+                text=sample_text,
+                output_audio_path=el_target,
+                voice=v_key,
+                model_id=chosen_model,
+                style=None if want_noir else "clean",
+            )
+            if el_target.exists() and el_target.stat().st_size > 1500:
+                return _serve_audio(el_target)
+        except Exception as el_err:
+            el_target.unlink(missing_ok=True)
+            log_event(f"ElevenLabs preview error for {v_key} ({chosen_model}): {el_err}")
+
+    # 3. OpenMontage Gemini 3.1 / 3.8 Studio Voices (Clean Studio vs Noir Bass EQ)
+    is_om_gemini = is_gemini_voice_id(v)
+    if is_om_gemini:
+        if want_noir:
+            target = preview_dir / f"{v}_{lang_code}.mp3"
+            if not target.exists() and not is_hi and (preview_dir / f"{v}.mp3").exists():
+                target = preview_dir / f"{v}.mp3"
+        else:
+            target = cache_dir / f"{v}_{lang_code}_clean.mp3"
+
+        if target.exists() and target.stat().st_size > 1500:
+            return _serve_audio(target)
+
+        try:
+            gemini_tts = GeminiTTSEngine()
+            sample_text = (
+                (
+                    "कैलाश पर्वत के दिव्य और अनसुलझे रहस्यों में आपका स्वागत है। यहाँ समय भी रुक जाता है।"
+                    if want_noir
+                    else "नमस्ते, आज हम जानेंगे कि कैसे एक शांत दिमाग हर मुश्किल परिस्थिति में सही रास्ता खोज लेता है।"
+                )
+                if is_hi
+                else (
+                    "They never respected your kindness. They only fear the moment you finally go silent."
+                    if want_noir
+                    else "Welcome back. Let's look at the subtle details almost everyone overlooks when reading human behavior."
+                )
+            )
+            raw_tmp = target.with_suffix(".raw.mp3")
+            gemini_tts.synthesize(
+                text=sample_text,
+                output_audio_path=raw_tmp,
+                voice=voice_name,
+                style=None if want_noir else "clean",
+            )
+            if raw_tmp.exists():
+                import imageio_ffmpeg, subprocess as _sp
+                _ff = imageio_ffmpeg.get_ffmpeg_exe()
+                af_chain = (
+                    "highpass=f=48,equalizer=f=92:t=q:w=1.4:g=3.6,equalizer=f=180:t=q:w=1.2:g=1.6,equalizer=f=320:t=q:w=1.3:g=-2.0,equalizer=f=3400:t=q:w=1.1:g=1.8,acompressor=threshold=-18dB:ratio=3:attack=12:release=140,alimiter=limit=-1.2dB"
+                    if want_noir
+                    else "highpass=f=55,alimiter=limit=-1.2dB"
+                )
+                _sp.run(
+                    [_ff, "-y", "-i", str(raw_tmp), "-af", af_chain, "-c:a", "libmp3lame", "-b:a", "192k", str(target)],
+                    stdout=_sp.DEVNULL, stderr=_sp.DEVNULL, check=False,
+                )
+                if not target.exists():
+                    raw_tmp.rename(target)
+                else:
+                    raw_tmp.unlink(missing_ok=True)
+            if target.exists() and target.stat().st_size > 1500:
+                return _serve_audio(target)
+        except Exception as e:
+            log_event(f"Error generating Gemini voice preview for {v}: {e}")
+
+    # 4. Edge-TTS / fallback previews
     target = preview_dir / f"{v}.mp3"
-
-    if target.exists():
-
-        return FileResponse(target, media_type="audio/mpeg")
-
-
-
-    # If not yet generated, attempt synthesis
+    if target.exists() and not is_explicit_elevenlabs_voice(v):
+        return _serve_audio(target)
 
     try:
-
         preview_dir.mkdir(parents=True, exist_ok=True)
-
-        is_hi = v.startswith("hi") or "hindi" in v or v in ("akashvani", "akashwani", "madhur", "swara", "charon")
-
-        
-
-        # Check if Gemini 3.8 Flash TTS voice
-
-        if v in ("charon", "puck", "aoede", "kore", "fenrir"):
-
-            from autotube.voice.gemini_tts import GeminiTTSEngine
-
-            gemini_tts = GeminiTTSEngine()
-
-            sample_text = (
-
-                "कैलाश पर्वत के दिव्य और अनसुलझे रहस्यों में आपका स्वागत है। यहाँ समय भी रुक जाता है।"
-
-                if is_hi
-
-                else "Welcome to the deepest mysteries of the universe. Beyond the event horizon, time stands still."
-
-            )
-
-            gemini_tts.synthesize(text=sample_text, output_audio_path=target, voice=voice_name.capitalize())
-
-            if target.exists():
-
-                return FileResponse(target, media_type="audio/mpeg")
-
-
-
-        from autotube.voice.tts_engine import TTSEngine
-
+        edge_target = cache_dir / f"{re.sub(r'[^a-zA-Z0-9_-]', '_', v)}_{lang_code}_edge.mp3"
+        if edge_target.exists() and edge_target.stat().st_size > 1500:
+            return _serve_audio(edge_target)
         sample_text = "ब्रह्मांड के अनंत रहस्यों में आपका स्वागत है। ब्लैक होल के अंदर वक्त ठहर जाता है।" if is_hi else "Welcome to the edge of the universe. Beyond the event horizon, time stands still."
-
         engine = TTSEngine(default_voice=v)
-
-        engine.synthesize(text=sample_text, output_audio_path=target, voice=v)
-
-        if target.exists():
-
-            return FileResponse(target, media_type="audio/mpeg")
-
+        engine.synthesize(text=sample_text, output_audio_path=edge_target, voice=v)
+        if edge_target.exists():
+            return _serve_audio(edge_target)
     except Exception as e:
-
         log_event(f"Error generating voice preview for {v}: {e}")
-
-
 
     raise HTTPException(status_code=404, detail="Voice preview not available")
 
@@ -2994,7 +3316,9 @@ async def preview_bgm(category: str):
 
     cat_map = {
 
-        "psychology": audio_dir / "psychology" / "anxiety.mp3",
+        "noir_piano": audio_dir / "noir_piano" / "bgm_lost_piano.mp3",
+
+        "psychology": audio_dir / "noir_piano" / "bgm_lost_piano.mp3" if (audio_dir / "noir_piano" / "bgm_lost_piano.mp3").exists() else audio_dir / "psychology" / "anxiety.mp3",
 
         "spiritual": audio_dir / "spiritual" / "spiritual_meditation_ambience.mp3",
 
@@ -3314,11 +3638,28 @@ async def condense_script_endpoint(req: ScriptCondenseRequest):
 
 
 
+@app.post("/api/director/analyze_dynamics")
+
+async def analyze_script_voice_dynamics(req: ScriptDynamicsRequest):
+
+    """Analyze script and return beat-by-beat Silent/Whisper, Normal & High voice cues."""
+
+    from autotube.voice.dynamic_director import analyze_script_dynamics
+
+    plan = analyze_script_dynamics(
+        script_text=req.script_text,
+        mode=req.mode,
+        language=req.language,
+    )
+
+    return {"success": True, **plan.to_dict()}
+
+
 @app.post("/api/director/test_voice")
 
 async def test_voice_audition(req: VoiceAuditionRequest):
 
-    """Generate a quick 3-second voice preview."""
+    """Generate a custom-line voice preview across Cloned, ElevenLabs v3/v2, Gemini Clean/Noir & Edge."""
 
     from autotube.media.director_engine import DirectorEngine
 
@@ -3326,7 +3667,15 @@ async def test_voice_audition(req: VoiceAuditionRequest):
 
     try:
 
-        sample_audio = director.generate_voice_audition(voice_id=req.voice_id, sample_text=req.sample_text)
+        sample_audio = director.generate_voice_audition(
+            voice_id=req.voice_id,
+            sample_text=req.sample_text,
+            echo=req.echo,
+            dynamics=req.dynamics,
+            model_id=req.model_id,
+            eq_mode=req.eq_mode,
+            language=req.language,
+        )
 
         return {
 
@@ -3339,6 +3688,198 @@ async def test_voice_audition(req: VoiceAuditionRequest):
     except Exception as e:
 
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/voicestudio/status")
+
+async def get_voicestudio_status():
+
+    """Report local VoiceStudio daemon availability cleanly without 404 console noise."""
+
+    online = False
+    installed = False
+    try:
+        from autotube.voice.voicestudio_engine import VoiceStudioEngine
+        installed = True
+        online = bool(VoiceStudioEngine().is_available(timeout=0.35))
+    except Exception:
+        pass
+    return {"online": online, "installed": installed}
+
+
+@app.get("/api/voice/catalog")
+
+async def get_voice_catalog():
+
+    """Return structured OpenMontage realistic voices, cloned Joker + custom references, and API availability."""
+
+    from autotube.voice.voice_cloner import list_custom_cloned_voices, CLONE_REFS_DIR
+
+    custom_clones = list_custom_cloned_voices()
+    cloned = [
+        {
+            "id": "joker_clone",
+            "name": "Joker Clone (Smooth Villain)",
+            "badge": "EN & HI Cloned",
+            "tone": "Deep, smoky, theatrical, raspy Joker timbre",
+            "available": (CLONE_REFS_DIR / "joker_clone_ref.wav").exists(),
+        },
+        {
+            "id": "joker_clone_intense",
+            "name": "Joker Clone (Intense)",
+            "badge": "EN & HI Cloned",
+            "tone": "Expressive high-contrast psychological drama",
+            "available": (CLONE_REFS_DIR / "joker_clone_ref.wav").exists(),
+        },
+        *[
+            {
+                "id": c["id"],
+                "name": c["name"],
+                "badge": "Custom Clone (EN & HI)",
+                "tone": f"Zero-shot vocal clone from {Path(c['ref_path']).name if c.get('ref_path') else c['id']}",
+                "available": True,
+            }
+            for c in custom_clones
+            if c["id"] not in ("joker_clone", "joker_clone_intense")
+        ],
+    ]
+
+    elevenlabs_studio = [
+        {"id": "el_brian", "name": "Brian", "gender": "Male", "tone": "Deep resonant documentary & cinema", "best_for": "Dark Psychology, Space, Cinema"},
+        {"id": "el_george", "name": "George", "gender": "Male", "tone": "Warm captivated British storyteller", "best_for": "Documentary, History, Narrative"},
+        {"id": "el_callum", "name": "Callum", "gender": "Male", "tone": "Hoarse husky edge character", "best_for": "Noir, Mystery, Suspense"},
+        {"id": "el_adam", "name": "Adam", "gender": "Male", "tone": "Dominant firm YouTube Shorts voice", "best_for": "Shorts, Motivation, Viral"},
+        {"id": "el_daniel", "name": "Daniel", "gender": "Male", "tone": "Steady British authoritative broadcaster", "best_for": "News, Facts, Deep Dive"},
+        {"id": "el_bill", "name": "Bill", "gender": "Male", "tone": "Wise trustworthy veteran narrator", "best_for": "Documentary, Philosophy"},
+        {"id": "el_liam", "name": "Liam", "gender": "Male", "tone": "Confident crisp modern creator", "best_for": "Explainers, Tech, Shorts"},
+        {"id": "el_chris", "name": "Chris", "gender": "Male", "tone": "Natural casual conversational", "best_for": "Relatable Stories, Podcasts"},
+        {"id": "el_roger", "name": "Roger", "gender": "Male", "tone": "Easygoing classy polished host", "best_for": "Essays, Commentary"},
+        {"id": "el_harry", "name": "Harry", "gender": "Male", "tone": "Gritty fierce dramatic lead", "best_for": "Action, Thriller"},
+        {"id": "el_matilda", "name": "Matilda", "gender": "Female", "tone": "Warm engaging storyteller", "best_for": "Stories, Biographies"},
+        {"id": "el_alice", "name": "Alice", "gender": "Female", "tone": "Confident clear British educator", "best_for": "Facts, Science"},
+        {"id": "el_sarah", "name": "Sarah", "gender": "Female", "tone": "Soft mature intimate speaker", "best_for": "Calm Reflections, Reels"},
+        {"id": "el_lily", "name": "Lily", "gender": "Female", "tone": "Velvety British literary actress", "best_for": "Poetry, Mystery"},
+        {"id": "el_jessica", "name": "Jessica", "gender": "Female", "tone": "Playful expressive bright", "best_for": "Viral Facts, Shorts"},
+    ]
+
+    gemini_studio = [
+        {"id": "Enceladus", "name": "Enceladus", "gender": "Male", "tone": "Breathy warm documentary", "default_eq": "clean"},
+        {"id": "Rasalgethi", "name": "Rasalgethi", "gender": "Male", "tone": "Informative crisp narrator", "default_eq": "clean"},
+        {"id": "Sadachbia", "name": "Sadachbia", "gender": "Female", "tone": "Lively clear explainer", "default_eq": "clean"},
+        {"id": "Sadaltager", "name": "Sadaltager", "gender": "Male", "tone": "Knowledgeable studio host", "default_eq": "clean"},
+        {"id": "Achernar", "name": "Achernar", "gender": "Female", "tone": "Soft gentle storyteller", "default_eq": "clean"},
+        {"id": "Algenib", "name": "Algenib", "gender": "Male", "tone": "Gravelly deep Noir", "default_eq": "noir"},
+        {"id": "Charon", "name": "Charon", "gender": "Male", "tone": "Deep epic baritone", "default_eq": "clean"},
+        {"id": "Orus", "name": "Orus", "gender": "Male", "tone": "Rich cinema authority", "default_eq": "noir"},
+        {"id": "Fenrir", "name": "Fenrir", "gender": "Male", "tone": "Intense dark mystery", "default_eq": "noir"},
+        {"id": "Aoede", "name": "Aoede", "gender": "Female", "tone": "Rich cinematic heroine", "default_eq": "clean"},
+    ]
+
+    return {
+        "success": True,
+        "cloned": cloned,
+        "elevenlabs": elevenlabs_studio,
+        "gemini": gemini_studio,
+        "capabilities": {
+            "has_elevenlabs_key": bool((os.getenv("ELEVENLABS_API_KEY") or "").strip()),
+            "has_gemini_key": bool((os.getenv("GEMINI_API_KEY") or "").strip()),
+            "has_hf_token": bool((os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_TOKEN") or "").strip()),
+        },
+    }
+
+
+@app.post("/api/system/upload_youtube_cookies")
+async def upload_youtube_cookies(file: UploadFile = File(...)):
+    """Upload a Netscape-format cookies.txt for yt-dlp YouTube bot bypass."""
+    if not (file.filename or "").lower().endswith(".txt"):
+        raise HTTPException(status_code=400, detail="Upload a .txt file exported from your browser (Netscape cookie format).")
+    cookies_dir = PROJECT_ROOT / "config"
+    cookies_dir.mkdir(parents=True, exist_ok=True)
+    dest = cookies_dir / "youtube_cookies.txt"
+    content = await file.read()
+    if len(content) < 20:
+        raise HTTPException(status_code=400, detail="Cookies file appears empty or too small.")
+
+    from autotube.media.youtube_harvester import YouTubeHarvester
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("wb", suffix=".txt", delete=False) as tmp_f:
+        tmp_f.write(content)
+        tmp_path = Path(tmp_f.name)
+    try:
+        info = YouTubeHarvester.inspect_cookies_file(tmp_path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    if not info["has_login_cookies"]:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Invalid/logged-out YouTube cookies ({info['summary']}). "
+                "Chrome Incognito me youtube.com pe Google account se sign-in karke 'Get cookies.txt LOCALLY' se "
+                "youtube.com cookies export karein (LOGIN_INFO / SID / __Secure-1PSID hona zaroori hai) aur tab Incognito close kar dein."
+            ),
+        )
+
+    dest.write_bytes(content)
+    return {
+        "ok": True,
+        "logged_in": True,
+        "cookie_count": info["total"],
+        "message": f"✅ Logged-in YouTube cookies verified & saved ({info['total']} cookies, {len(content)} bytes).",
+        "path": str(dest),
+    }
+
+
+@app.post("/api/voice/clone/upload")
+
+async def upload_voice_clone_reference(
+    file: UploadFile = File(...),
+    name: str = Form("Custom Clone"),
+):
+
+    """Upload any audio sample, strip BGM/reverb, extract a crisp 15s dry reference WAV, and register custom clone voice."""
+
+    from autotube.voice.voice_cloner import CLONE_REFS_DIR, isolate_clean_vocal_reference
+
+    raw_ext = Path(file.filename or "voice.mp3").suffix.lower()
+    if raw_ext not in (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".webm"):
+        raise HTTPException(status_code=400, detail="Unsupported audio format. Upload MP3, WAV, M4A, AAC, OGG, FLAC, or WEBM.")
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
+    if len(content) > 50 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Reference file exceeds 50MB limit.")
+
+    clean_slug = re.sub(r"[^a-z0-9]+", "_", (name or "custom").lower()).strip("_") or f"voice_{int(time.time())}"
+    if clean_slug in ("joker", "joker_clone", "joker_clone_intense"):
+        clean_slug = f"{clean_slug}_{int(time.time())}"
+
+    voice_id = f"custom_clone_{clean_slug}"
+    CLONE_REFS_DIR.mkdir(parents=True, exist_ok=True)
+    raw_tmp = PROJECT_ROOT / "temp" / f"raw_clone_{clean_slug}_{uuid.uuid4().hex[:6]}{raw_ext}"
+    raw_tmp.parent.mkdir(parents=True, exist_ok=True)
+    raw_tmp.write_bytes(content)
+
+    out_ref = CLONE_REFS_DIR / f"{voice_id}_ref.wav"
+    try:
+        isolate_clean_vocal_reference(raw_tmp, out_ref, max_seconds=15.5)
+        cache_dir = PROJECT_ROOT / "assets" / "previews" / "voices" / "openmontage_cache"
+        if cache_dir.exists():
+            for stale in cache_dir.glob(f"{voice_id}_*.mp3"):
+                stale.unlink(missing_ok=True)
+        return {
+            "success": True,
+            "voice_id": voice_id,
+            "name": name.strip() or clean_slug,
+            "ref_path": str(out_ref),
+        }
+    except Exception as e:
+        out_ref.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail=f"Voice extraction failed: {e}")
+    finally:
+        raw_tmp.unlink(missing_ok=True)
 
 
 
@@ -3456,6 +3997,273 @@ def run_director_render_task(req_data: dict):
 
     try:
 
+        custom_audio_raw = str(req_data.get("custom_audio_path") or "").strip()
+
+        custom_audio_p = Path(custom_audio_raw) if custom_audio_raw else None
+
+        if custom_audio_p and not custom_audio_p.is_absolute():
+
+            custom_audio_p = PROJECT_ROOT / custom_audio_p
+
+        replica_url = str(req_data.get("replica_url") or req_data.get("source_video_url") or "").strip()
+
+        is_noir_mode = (
+
+            clean_v_mode in ("dark_noir", "noir_bw", "dark_mindset")
+
+            or bool(req_data.get("noir_style"))
+
+            or bool(custom_audio_p and custom_audio_p.exists())
+
+            or bool(replica_url and str(req_data.get("language", "en")).lower().startswith("en"))
+
+        )
+
+
+
+        if is_noir_mode and v_fmt == "short":
+
+            bgm_cat = str(req_data.get("bgm_filename") or "noir_piano").lower()
+
+            bgm_path = None
+
+            if bgm_cat == "none":
+
+                bgm_path = None
+
+            elif bgm_cat == "auto":
+
+                from autotube.media.background_music import BackgroundMusicManager
+
+                bgm_path = BackgroundMusicManager().get_music_for_subject(
+
+                    niche=req_data.get("title") or "dark_psychology",
+
+                    topic=f"{req_data.get('title', '')} {(req_data.get('script_text') or '')[:400]}",
+
+                )
+
+            else:
+
+                from autotube.media.background_music import BackgroundMusicManager
+
+                cat_tracks = BackgroundMusicManager().get_music_tracks(category=bgm_cat)
+
+                if cat_tracks:
+
+                    import random
+
+                    bgm_path = random.choice(cat_tracks)
+
+                else:
+
+                    bgm_path = BackgroundMusicManager().get_music_for_subject(
+
+                        niche=bgm_cat,
+
+                        topic=f"{req_data.get('title', '')} {(req_data.get('script_text') or '')[:400]}",
+
+                    )
+
+
+
+            char_hint = str(req_data.get("character_name") or "auto").strip()
+
+            if not replica_url and char_hint.lower() in ("", "auto"):
+
+                script_low = (req_data.get("script_text") or req_data.get("title") or "").lower()
+
+                if any(k in script_low for k in ("shelby", "peaky", "cillian")):
+
+                    char_hint = "shelby"
+
+                elif any(k in script_low for k in ("bateman", "psycho", "bale")):
+
+                    char_hint = "bateman"
+
+                elif any(k in script_low for k in ("joaquin", "arthur fleck")):
+
+                    char_hint = "joker_joaquin"
+
+                elif any(k in script_low for k in ("joker", "heath", "dark knight")):
+
+                    char_hint = "joker_heath"
+
+                else:
+
+                    char_hint = "dark_mindset"
+
+            bgm_vol = float(req_data.get("bgm_volume") or 0.18)
+
+            if replica_url:
+
+                from autotube.media.replica_pipeline import ShortReplicaPipeline
+
+                log_event(f"🔗 Link-to-Replica Noir Pipeline started for: {replica_url}")
+
+                res = ShortReplicaPipeline().build_replica_from_url(
+
+                    url=replica_url,
+
+                    title=req_data.get("title") or "",
+
+                    script_override=req_data.get("script_text") or "",
+
+                    custom_audio_path=custom_audio_p if (custom_audio_p and custom_audio_p.exists()) else None,
+
+                    preserve_original_voice=bool(req_data.get("preserve_original_voice", True)),
+
+                    voice=req_data.get("voice") or "Algenib",
+
+                    character_hint=char_hint,
+
+                    bgm_path=bgm_path,
+
+                    bgm_volume=bgm_vol,
+
+                    voice_echo=int(req_data.get("voice_echo", 0) or 0),
+
+                    voice_dynamics=str(req_data.get("voice_dynamics", "off") or "off"),
+
+                    voice_speed=float(req_data.get("voice_speed", 0.90) or 0.90),
+
+                    watermark_text="@cosmochro",
+
+                    progress_callback=update_progress,
+
+                )
+
+            else:
+
+                from autotube.video.noir_shorts_renderer import NoirShortsRenderer
+
+                log_event(f"🖤 Dark Mindset Noir Renderer started ({'Custom Voiceover' if custom_audio_p else 'Auto Calm Voice'})...")
+
+                res = NoirShortsRenderer().render_noir_short(
+
+                    title=req_data.get("title") or "Dark Mindset Short #Shorts",
+
+                    script_text=req_data.get("script_text") or "",
+
+                    scenes=req_data.get("scenes"),
+
+                    voice=req_data.get("voice") or "voicestudio_cosmochro",
+
+                    custom_audio_path=custom_audio_p if (custom_audio_p and custom_audio_p.exists()) else None,
+
+                    bgm_path=bgm_path,
+
+                    bgm_volume=bgm_vol,
+
+                    character_hint=char_hint,
+
+                    watermark_text="@cosmochro",
+
+                    strip_background_music=(bgm_cat == "none"),
+
+                    voice_echo=int(req_data.get("voice_echo", 0) or 0),
+
+                    voice_dynamics=str(req_data.get("voice_dynamics", "off") or "off"),
+
+                    voice_speed=float(req_data.get("voice_speed", 0.90) or 0.90),
+
+                    progress_callback=update_progress,
+
+                )
+
+
+
+            final_video_path = Path(res["video_path"])
+
+            duration = float(res.get("duration") or 30.0)
+
+            size_mb = float(res.get("size_mb") or round(final_video_path.stat().st_size / (1024 * 1024), 2))
+
+            thumb_path = None
+
+            try:
+
+                from autotube.video.thumbnail import ThumbnailGenerator
+
+                thumb_dest = final_video_path.parent / f"{final_video_path.stem}_thumb.jpg"
+
+                thumb_path = ThumbnailGenerator().create_thumbnail(
+
+                    title=res.get("title") or req_data.get("title") or "Dark Mindset",
+
+                    output_path=thumb_dest,
+
+                    video_path=final_video_path,
+
+                    script_text=(res.get("transcript") or req_data.get("script_text") or "")[:300],
+
+                    language="en",
+
+                    topic_category="auto",
+
+                )
+
+            except Exception as th_err:
+
+                log_event(f"Thumbnail generation notice: {th_err}")
+
+
+
+            resolved_noir_title = format_youtube_title(
+                res.get("title") or req_data.get("title") or "Dark Mindset",
+                is_short=True,
+            )
+
+            LAST_DIRECTOR_RESULT = {
+
+                "success": True,
+
+                "video_filename": final_video_path.name,
+
+                "video_path": str(final_video_path),
+
+                "stream_url": f"/api/media/stream/{final_video_path.name}",
+
+                "thumbnail_filename": thumb_path.name if thumb_path and thumb_path.exists() else None,
+
+                "thumbnail_path": str(thumb_path) if thumb_path and thumb_path.exists() else None,
+
+                "thumbnail_url": f"/api/media/stream/{thumb_path.name}" if thumb_path and thumb_path.exists() else None,
+
+                "size_mb": size_mb,
+
+                "duration": duration,
+
+                "title": resolved_noir_title,
+
+                "description": res.get("description") or "",
+
+                "tags": res.get("tags") or ["#Shorts", "#DarkPsychology", "#StoicMindset", "#Mindset"],
+
+                "tags_string": res.get("tags_string") or ", ".join(res.get("tags") or ["#Shorts", "#DarkPsychology", "#StoicMindset", "#Mindset"]),
+
+                "pinned_comment": res.get("pinned_comment") or "",
+
+                "channel": "english",
+
+                "transcript": res.get("transcript") or req_data.get("script_text") or "",
+
+                "reference_url": replica_url or "",
+
+                "format": v_fmt,
+
+                "is_long": False,
+
+                "engine": "noir_cinema",
+
+            }
+
+            log_event(f"✅ Noir Short completed: {final_video_path.name} ({duration:.1f}s, {size_mb} MB)!")
+
+            return
+
+
+
         # 1. Check if OpenMontage Remotion Engine is selected
 
         if render_engine in ("openmontage", "remotion") and not is_vedic:
@@ -3478,74 +4286,70 @@ def run_director_render_task(req_data: dict):
 
 
 
-                # Map BGM track
+                # Map BGM track strictly matching explicit selection, 'none', or script subject on 'auto'
 
-                bgm_cat = req_data.get("bgm_filename", "auto")
+                bgm_cat = str(req_data.get("bgm_filename") or "auto").strip().lower()
 
-                bgm_path = None
+                from autotube.media.background_music import BackgroundMusicManager
 
-                if bgm_cat and bgm_cat != "none":
+                bgm_mgr = BackgroundMusicManager()
 
-                    audio_dir = PROJECT_ROOT / "assets" / "audio"
+                if bgm_cat in ("none", "off", "silent", "no_bgm"):
 
-                    cat_map = {
+                    bgm_path = Path("none")
 
-                        "psychology": audio_dir / "psychology" / "anxiety.mp3",
+                elif bgm_cat == "auto":
 
-                        "spiritual": audio_dir / "spiritual" / "spiritual_meditation_ambience.mp3",
+                    bgm_path = bgm_mgr.get_music_for_subject(
 
-                        "space": audio_dir / "space" / "lightless_dawn.mp3",
+                        niche=req_data.get("title") or "auto",
 
-                        "history": audio_dir / "history" / "heroic_age.mp3",
+                        topic=f"{req_data.get('title', '')} {(req_data.get('script_text') or '')[:400]}",
 
-                        "mystery": audio_dir / "mystery" / "curse_of_the_scarab.mp3",
+                    )
 
-                        "alien": audio_dir / "alien" / "roswell_mystery_calm.mp3",
+                else:
 
-                        "auto": audio_dir / "spiritual" / "spiritual_meditation_ambience.mp3",
+                    cat_tracks = bgm_mgr.get_music_tracks(category=bgm_cat)
 
-                    }
+                    if cat_tracks:
 
-                    bgm_path = cat_map.get(bgm_cat)
+                        import random
 
-                    if not bgm_path or not bgm_path.exists():
+                        bgm_path = random.choice(cat_tracks)
 
-                        avail = list(audio_dir.glob("**/*.mp3"))
+                    else:
 
-                        if avail:
+                        bgm_path = bgm_mgr.get_music_for_subject(
 
-                            bgm_path = avail[0]
+                            niche=bgm_cat,
+
+                            topic=f"{req_data.get('title', '')} {(req_data.get('script_text') or '')[:400]}",
+
+                        )
 
 
 
+                req_plat = str(req_data.get("target_platform", "youtube") or "youtube").strip().lower()
+                render_fb_twin = (v_fmt == "short" and req_plat in ("universal", "both"))
                 final_video_path = bridge.render_reel(
-
                     title=req_data["title"],
-
                     script_text=req_data["script_text"],
-
                     voice=v,
-
                     scenes=req_data.get("scenes"),
-
                     bgm_path=bgm_path,
-
                     bgm_volume=float(req_data.get("bgm_volume", 0.14)),
-
                     output_format="vertical_9x16" if v_fmt == "short" else "landscape_16x9",
-
                     hook_text=req_data.get("hook_text") or req_data.get("title"),
-
                     enable_subscribe_cta=bool(req_data.get("auto_viral_hook", True)),
-
                     target_platform=req_data.get("target_platform", "youtube"),
-
+                    render_fb_variant=render_fb_twin,
                     progress_callback=update_progress,
-
                     visual_mode=clean_v_mode,
-
                     character_hint=req_data.get("character_name"),
-
+                    voice_echo=int(req_data.get("voice_echo", 0) or 0),
+                    voice_dynamics=str(req_data.get("voice_dynamics", "off") or "off"),
+                    voice_speed=float(req_data.get("voice_speed", 0.90) or 0.90),
                 )
 
 
@@ -3590,34 +4394,29 @@ def run_director_render_task(req_data: dict):
 
 
 
+                clean_om_title = format_youtube_title(req_data["title"], is_short=(v_fmt == "short"))
+
+                om_channel = "hindi" if str(req_data.get("language", "hi")).lower().startswith("hi") else "english"
+
+                fb_var = getattr(bridge, "last_fb_video", None)
                 LAST_DIRECTOR_RESULT = {
-
                     "success": True,
-
                     "video_filename": final_video_path.name,
-
                     "video_path": str(final_video_path),
-
+                    "fb_video_filename": fb_var.name if fb_var and Path(fb_var).exists() else None,
                     "stream_url": f"/api/media/stream/{final_video_path.name}",
-
                     "thumbnail_filename": thumb_path.name if thumb_path and thumb_path.exists() else None,
-
                     "thumbnail_path": str(thumb_path) if thumb_path and thumb_path.exists() else None,
-
                     "thumbnail_url": f"/api/media/stream/{thumb_path.name}" if thumb_path and thumb_path.exists() else None,
-
                     "size_mb": size_mb,
-
                     "duration": duration,
-
-                    "title": req_data["title"],
-
+                    "title": clean_om_title,
+                    "transcript": req_data.get("script_text") or "",
+                    "reference_url": replica_url or "",
+                    "channel": om_channel,
                     "format": v_fmt,
-
                     "is_long": v_fmt == "landscape_long",
-
                     "engine": "openmontage",
-
                 }
 
                 log_event(f"✅ OpenMontage Remotion Reel successfully completed: {final_video_path.name} ({duration:.1f}s, {size_mb} MB)!")
@@ -3664,7 +4463,11 @@ def run_director_render_task(req_data: dict):
 
             voice=req_data.get("voice") or v,
 
-            voice_speed=float(req_data.get("voice_speed", 1.05)),
+            voice_speed=float(req_data.get("voice_speed", 0.90) or 0.90),
+
+            voice_echo=int(req_data.get("voice_echo", 0) or 0),
+
+            voice_dynamics=str(req_data.get("voice_dynamics", "off") or "off"),
 
             bgm_filename=req_data.get("bgm_filename", "auto"),
 
@@ -3696,6 +4499,17 @@ def run_director_render_task(req_data: dict):
 
 
 
+        if isinstance(result, dict):
+
+            result["title"] = format_youtube_title(
+                result.get("title") or req_data.get("title") or "Custom Video",
+                is_short=(v_fmt == "short"),
+            )
+
+            result.setdefault("transcript", req_data.get("script_text") or "")
+
+            result.setdefault("reference_url", replica_url or "")
+
         LAST_DIRECTOR_RESULT = result
 
         log_event(f"✅ AI Video Studio successfully completed: {result['video_filename']} ({result.get('duration', 0):.1f}s)!")
@@ -3718,6 +4532,29 @@ def run_director_render_task(req_data: dict):
 
 
 
+@app.post("/api/director/check_duplicate")
+
+async def check_director_duplicate(req: DuplicateCheckRequest):
+
+    """Pre-check whether a video file, reference link, script, or title already exists in publish history."""
+
+    dup = _find_ui_duplicate(
+
+        filename=req.filename,
+
+        title=req.title,
+
+        script_text=req.script_text,
+
+        reference_url=req.replica_url,
+
+        channel=req.channel or "english",
+
+    )
+
+    return {"is_duplicate": bool(dup), "duplicate": dup}
+
+
 @app.post("/api/director/render")
 
 async def trigger_director_render(req: DirectorRenderRequest, bg_tasks: BackgroundTasks):
@@ -3728,7 +4565,25 @@ async def trigger_director_render(req: DirectorRenderRequest, bg_tasks: Backgrou
 
         raise HTTPException(status_code=400, detail="Another video generation task is currently running!")
 
+    if not req.allow_duplicate:
 
+        render_ch = "hindi" if str(req.language or "").lower().startswith("hi") else "english"
+
+        dup = _find_ui_duplicate(
+
+            title=req.title,
+
+            script_text=req.script_text,
+
+            reference_url=req.replica_url or req.source_video_url,
+
+            channel=render_ch,
+
+        )
+
+        if dup:
+
+            raise HTTPException(status_code=409, detail=dup["message"])
 
     req_dict = req.dict()
 
@@ -3738,6 +4593,104 @@ async def trigger_director_render(req: DirectorRenderRequest, bg_tasks: Backgrou
 
 
 
+
+
+@app.post("/api/director/upload_voiceover")
+
+async def upload_director_voiceover(file: UploadFile = File(...)):
+
+    """Upload user's custom calm voiceover (.mp3/.wav/.m4a/.aac/.ogg) and extract duration + optional transcript."""
+
+    upload_dir = PROJECT_ROOT / "temp" / "director" / "voice_uploads"
+
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    raw_ext = Path(file.filename or "voiceover.mp3").suffix.lower()
+
+    if raw_ext not in (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".webm"):
+
+        raise HTTPException(status_code=400, detail="Unsupported audio format. Upload MP3, WAV, M4A, AAC, OGG, or WEBM.")
+
+
+
+    safe_name = f"vo_{int(time.time())}_{uuid.uuid4().hex[:6]}{raw_ext}"
+
+    dest_path = upload_dir / safe_name
+
+    content = await file.read()
+
+    if not content:
+
+        raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
+
+    if len(content) > 50 * 1024 * 1024:
+
+        raise HTTPException(status_code=400, detail="Audio file exceeds 50MB limit.")
+
+
+
+    dest_path.write_bytes(content)
+
+    from autotube.utils.ffmpeg_helper import get_media_duration
+
+    dur = float(get_media_duration(dest_path) or 0.0)
+
+    if dur <= 0.3:
+
+        dest_path.unlink(missing_ok=True)
+
+        raise HTTPException(status_code=400, detail="Could not read valid audio duration from uploaded file.")
+
+
+
+    transcript = ""
+
+    try:
+
+        from autotube.video.noir_shorts_renderer import NoirShortsRenderer
+
+        _, transcript = NoirShortsRenderer()._transcribe_with_whisper(dest_path, fallback_text="")
+
+    except Exception:
+
+        transcript = ""
+
+
+
+    return {
+
+        "success": True,
+
+        "filename": safe_name,
+
+        "original_name": file.filename or safe_name,
+
+        "file_path": str(dest_path.relative_to(PROJECT_ROOT)).replace("\\", "/"),
+
+        "stream_url": f"/api/director/stream_voiceover/{safe_name}",
+
+        "duration_seconds": round(dur, 2),
+
+        "transcribed_text": transcript,
+
+    }
+
+
+@app.api_route("/api/director/stream_voiceover/{filename}", methods=["GET", "HEAD"])
+
+async def stream_director_voiceover(filename: str):
+
+    """Stream uploaded user voiceover audio back to Studio player."""
+
+    clean_name = Path(filename).name
+
+    p = PROJECT_ROOT / "temp" / "director" / "voice_uploads" / clean_name
+
+    if not p.exists():
+
+        raise HTTPException(status_code=404, detail="Uploaded voiceover not found")
+
+    return FileResponse(p, media_type="audio/mpeg")
 
 
 @app.get("/api/director/status")
@@ -3790,7 +4743,13 @@ async def publish_director_video(req: DirectorPublishRequest):
 
     stem_lower = video_path.stem.lower()
 
-    is_hi = stem_lower.endswith("_hi") or "_hindi" in stem_lower or any("\u0900" <= ch <= "\u097f" for ch in f"{req.title} {req.description or ''}")
+    is_short_video = ("#short" in (req.title or "").lower()) or (
+        video_path.parent.name == "shorts" and "16x9" not in stem_lower
+    )
+
+    clean_req_title = format_youtube_title(req.title, is_short=is_short_video)
+
+    is_hi = stem_lower.endswith("_hi") or "_hindi" in stem_lower or any("\u0900" <= ch <= "\u097f" for ch in f"{clean_req_title} {req.description or ''}")
 
     target_ch = (req.channel or ("hindi" if is_hi else "english")).lower().strip()
 
@@ -3802,11 +4761,71 @@ async def publish_director_video(req: DirectorPublishRequest):
 
         target_ch = "hindi"
 
+    last_match = LAST_DIRECTOR_RESULT.get("video_filename") == req.filename
+
+    effective_ref_url = (req.reference_url or "").strip() or (
+        LAST_DIRECTOR_RESULT.get("reference_url", "") if last_match else ""
+    )
+
+    effective_script = (req.script_text or "").strip() or (
+        LAST_DIRECTOR_RESULT.get("transcript", "") if last_match else ""
+    )
+
+    if not req.allow_duplicate:
+
+        dup = _find_ui_duplicate(
+
+            filename=req.filename,
+
+            title=clean_req_title,
+
+            script_text=effective_script,
+
+            reference_url=effective_ref_url,
+
+            channel=target_ch,
+
+        )
+
+        if dup:
+
+            raise HTTPException(status_code=409, detail=dup["message"])
+
     uploader = YouTubeUploader(channel=target_ch)
 
-    desc = (req.description or req.title).strip()
+    desc = (req.description or "").strip()
 
-    tags = req.tags or ["Shorts", "Viral"]
+    tags = list(req.tags or [])
+
+    if target_ch == "english":
+
+        tags = [t for t in tags if "hindi" not in t.lower() and "bharathistory" not in t.lower()]
+
+        if not desc or not tags or set(t.lower() for t in tags).issubset({"#shorts", "#viral", "#mystery", "shorts", "viral", "mystery"}):
+
+            from autotube.video.noir_shorts_renderer import generate_noir_seo_metadata
+
+            seo_fill = generate_noir_seo_metadata(
+                title=clean_req_title,
+                transcript=effective_script,
+                preserve_user_title=True,
+            )
+
+            if not desc:
+
+                desc = seo_fill["description"]
+
+            if not tags or set(t.lower() for t in tags).issubset({"#shorts", "#viral", "#mystery", "shorts", "viral", "mystery"}):
+
+                tags = seo_fill["tags"]
+
+    if not desc:
+
+        desc = clean_req_title.strip()
+
+    if not tags:
+
+        tags = ["Shorts", "DarkPsychology", "Mindset"] if target_ch == "english" else ["Shorts", "Viral"]
 
     tag_str = " ".join(t if t.startswith("#") else f"#{t}" for t in tags[:6])
 
@@ -3830,7 +4849,7 @@ async def publish_director_video(req: DirectorPublishRequest):
 
         video_path=video_path,
 
-        title=req.title,
+        title=clean_req_title,
 
         description=desc,
 
@@ -3858,29 +4877,37 @@ async def publish_director_video(req: DirectorPublishRequest):
 
 
 
-    # Record in publish tracker
+    record_published_video(
 
-    tracker = _load_publish_tracker()
+        filename=req.filename,
 
-    tracker[req.filename] = {
+        video_url=video_url,
 
-        "url": video_url,
+        title=clean_req_title,
 
-        "date": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        privacy=req.privacy or "public",
 
-        "title": req.title,
+        channel=target_ch,
 
-        "privacy": req.privacy,
+        reference_url=effective_ref_url or None,
 
-    }
+        script_text=effective_script or None,
 
-    _save_publish_tracker(tracker)
+        size_mb=round(video_path.stat().st_size / (1024 * 1024), 2),
+
+        tracker_file=_resolve_tracker_file(),
+
+        history_file=_resolve_history_file(),
+
+    )
+
+    _VIDEOS_CACHE.clear()
 
 
 
     log_event(f"Director Short successfully published to YouTube: {video_url}!")
 
-    return {"success": True, "url": video_url}
+    return {"success": True, "url": video_url, "title": clean_req_title}
 
 
 
@@ -3994,11 +5021,12 @@ async def publish_facebook_reel_endpoint(req: FacebookPublishRequest):
 
         raise HTTPException(status_code=404, detail=f"Video file '{req.filename}' not found.")
 
-
+    fb_variant_path = video_path.parent / f"{video_path.stem}_fb.mp4"
+    upload_target_path = fb_variant_path if (fb_variant_path.exists() and fb_variant_path.stat().st_size > 50000) else video_path
 
     res = fb.upload_reel(
 
-        video_path=video_path,
+        video_path=upload_target_path,
 
         title=req.title,
 
@@ -4697,21 +5725,39 @@ async def publish_local_video(req: PublishLocalVideoRequest, bg_tasks: Backgroun
 
 
 
-    # Duplicate check
+    # Unified duplicate check (exact file, title, or manifest script/narration) unless explicitly overridden
 
-    tracker = _load_publish_tracker()
+    if not req.allow_duplicate:
 
-    if req.filename in tracker:
+        meta_chk = generate_dynamic_video_metadata(
 
-        existing = tracker[req.filename]
+            video_path=video_path,
 
-        raise HTTPException(
+            title=req.title,
 
-            status_code=409,
+            description=req.description,
 
-            detail=f"Already published! YouTube URL: {existing.get('url', 'unknown')} (uploaded on {existing.get('date', 'unknown')})"
+            tags=req.tags or ["Shorts"],
+
+            channel=req.channel or "english",
 
         )
+
+        dup = _find_ui_duplicate(
+
+            filename=req.filename,
+
+            title=meta_chk.get("title") or req.title,
+
+            script_text=meta_chk.get("narration") or req.description,
+
+            channel=meta_chk.get("detected_channel") or req.channel or "english",
+
+        )
+
+        if dup:
+
+            raise HTTPException(status_code=409, detail=dup["message"])
 
 
 
@@ -4863,13 +5909,15 @@ def generate_dynamic_video_metadata(
 
 
 
+    is_short_vid = (video_path.parent.name == "shorts" or "short" in stem.lower()) and "16x9" not in stem.lower()
+
     # 1. Resolve Title
 
     if not title or title.strip() in ("Custom Video", "Vedic Short", "Shorts"):
 
         if any("\u0900" <= ch <= "\u097f" for ch in clean_title):
 
-            final_title = f"{clean_title} #Shorts"
+            final_title = f"{clean_title} #Shorts" if is_short_vid else clean_title
 
         elif "alien_interview" in stem:
 
@@ -4897,15 +5945,20 @@ def generate_dynamic_video_metadata(
 
         else:
 
-            final_title = f"{clean_title.title()} #Shorts"
+            final_title = f"{clean_title.title()} #Shorts" if is_short_vid else clean_title.title()
 
     else:
 
         final_title = title.strip()
 
-        if "#Shorts" not in final_title and (video_path.parent.name == "shorts" or "short" in stem.lower()):
+        if "#Shorts" not in final_title and is_short_vid:
 
             final_title = f"{final_title} #Shorts"
+
+    final_title = format_youtube_title(
+        final_title,
+        is_short=("#short" in final_title.lower() or is_short_vid),
+    )
 
 
 
@@ -5088,6 +6141,8 @@ def generate_dynamic_video_metadata(
         "description": final_description,
 
         "tags": final_tags,
+
+        "narration": full_narration,
 
         "detected_channel": detected_channel,
 
@@ -5293,25 +6348,31 @@ def run_publish_task(
 
         if video_url:
 
-            # Record in publish tracker to prevent duplicate uploads
+            # Record in publish tracker and published_history.json to prevent duplicate uploads across UI & AutoPilot
 
-            tracker = _load_publish_tracker()
+            record_published_video(
 
-            tracker[filename] = {
+                filename=filename,
 
-                "url": video_url,
+                video_url=video_url,
 
-                "title": title,
+                title=title,
 
-                "privacy": privacy,
+                privacy=privacy,
 
-                "date": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                channel=target_ch,
 
-                "size_mb": round(video_path.stat().st_size / (1024 * 1024), 2),
+                script_text=meta.get("narration") or description,
 
-            }
+                size_mb=round(video_path.stat().st_size / (1024 * 1024), 2),
 
-            _save_publish_tracker(tracker)
+                tracker_file=_resolve_tracker_file(),
+
+                history_file=_resolve_history_file(),
+
+            )
+
+            _VIDEOS_CACHE.clear()
 
             LAST_PUBLISH_RESULT["status"] = "success"
 
@@ -5778,4 +6839,5 @@ async def download_guest_video(filename: str):
         raise HTTPException(status_code=404, detail="Video file not found")
 
     return FileResponse(p, media_type="video/mp4", filename=clean_name)
+
 

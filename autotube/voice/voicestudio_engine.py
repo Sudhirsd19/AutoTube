@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 import requests
 
-from autotube.config import get_config
+from autotube.config import PROJECT_ROOT, get_config
 from autotube.utils.console import print_info, print_success, print_warning, print_error
 from autotube.utils.ffmpeg_helper import get_media_duration, run_ffmpeg
 from autotube.voice.tts_engine import TimedWord, TTSResult, compute_scene_durations
@@ -21,6 +21,7 @@ from autotube.voice.tts_engine import TimedWord, TTSResult, compute_scene_durati
 
 VOICESTUDIO_DEFAULT_URL = os.getenv("VOICESTUDIO_API_URL", "http://localhost:3900").rstrip("/")
 VOICESTUDIO_DEFAULT_MODEL = os.getenv("VOICESTUDIO_MODEL", "omnivoice")
+COSMOCHRO_REF_AUDIO = PROJECT_ROOT / "assets" / "voice_references" / "cosmochro_calm_ref.mp3"
 
 
 class VoiceStudioEngine:
@@ -99,6 +100,8 @@ class VoiceStudioEngine:
         resolved_voice = voice or self.default_voice
         if resolved_voice.startswith("voicestudio:"):
             resolved_voice = resolved_voice.split(":", 1)[1]
+        if resolved_voice in ("voicestudio_local", "voicestudio_cosmochro", "cosmochro_calm"):
+            resolved_voice = "default"
         if not resolved_voice:
             resolved_voice = "default"
 
@@ -107,6 +110,16 @@ class VoiceStudioEngine:
         # Detect Hindi vs English
         has_devanagari = sum("\u0900" <= c <= "\u097f" for c in text) >= 4
         lang = "hi" if has_devanagari else "en"
+
+        if COSMOCHRO_REF_AUDIO.exists() and lang == "en" and self.is_available():
+            try:
+                for vinfo in self.get_available_voices(timeout=2.0):
+                    vname = str(vinfo.get("name") or vinfo.get("id") or "")
+                    if "cosmo" in vname.lower() or "joker" in vname.lower() or "calm" in vname.lower():
+                        resolved_voice = str(vinfo.get("id") or vname)
+                        break
+            except Exception:
+                pass
 
         # Default tone guidance if none provided
         # Note: OmniVoice uses tag-based instruct vocabulary (e.g. [sigh], [laughter]),
@@ -162,6 +175,7 @@ class VoiceStudioEngine:
                 output_audio_path=output_audio_path,
                 voice=voice,
                 scenes=scenes,
+                speed=speed,
             )
 
         # Write WAV then transcode to target extension
@@ -229,13 +243,34 @@ class VoiceStudioEngine:
         output_audio_path: Path,
         voice: Optional[str],
         scenes: Optional[List[Dict[str, Any]]],
+        speed: float = 0.90,
     ) -> TTSResult:
-        """Gracefully routes to Edge-TTS engine without delays."""
-        from autotube.voice.tts_engine import TTSEngine
+        """Gracefully routes to calm Gemini Charon TTS first, then Edge-TTS, preserving speed."""
+        from autotube.voice.audio_effects import normalize_voice_speed, speed_to_edge_rate
+
+        resolved_speed = normalize_voice_speed(speed, default=0.90)
+        rate_str = speed_to_edge_rate(resolved_speed)
         is_hindi = any("\u0900" <= c <= "\u097f" for c in text)
+        try:
+            from autotube.voice.gemini_tts import GeminiTTSEngine
+            if os.getenv("GEMINI_API_KEY"):
+                gemini_persona = "Charon"
+                print_info(f"🔄 Using calm Gemini TTS fallback voice: {gemini_persona} ({resolved_speed:.2f}x)")
+                g_tts = GeminiTTSEngine(default_voice=gemini_persona)
+                return g_tts.synthesize(
+                    text=text,
+                    output_audio_path=output_audio_path,
+                    voice=gemini_persona,
+                    scenes=scenes,
+                    voice_speed=resolved_speed,
+                )
+        except Exception as g_err:
+            print_warning(f"Gemini calm TTS fallback skipped ({g_err}); falling back to Edge-TTS...")
+
+        from autotube.voice.tts_engine import TTSEngine
         edge_voice = "hi_deep_cinematic_male" if is_hindi else "en_deep_cinematic_male"
-        print_info(f"🔄 Using high-speed Edge-TTS fallback voice: {edge_voice}")
-        edge = TTSEngine(default_voice=edge_voice)
+        print_info(f"🔄 Using Edge-TTS fallback voice: {edge_voice} ({resolved_speed:.2f}x / {rate_str})")
+        edge = TTSEngine(default_voice=edge_voice, rate=rate_str)
         return edge.synthesize(
             text=text,
             output_audio_path=output_audio_path,

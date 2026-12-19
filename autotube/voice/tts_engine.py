@@ -17,18 +17,95 @@ from autotube.voice.voice_director import choose_subject_voice
 
 
 ELEVENLABS_VOICES: Dict[str, str] = {
-    # Most Popular Viral Voices (YouTube Shorts, Reels, Documentaries)
-    "adam": "pNInz6obpgDQGcFmaJgB",         # #1 Most Popular Voice on YouTube Shorts & TikTok (Smooth, viral narrator)
-    "madhur": "pNInz6obpgDQGcFmaJgB",       # #1 Viral Hindi documentary narrator (Adam Multilingual v2)
-    "antoni": "ErXwobaYiN019PkySvjV",       # Upbeat energetic storytelling
-    "rachel": "21m00Tcm4TlvDq8ikWAM",       # #1 Most Popular Female Narrator
-    "daniel": "onwK4e9ZLuTAKqWW03F9",       # Deep authoritative British broadcaster
-    "christopher": "pNInz6obpgDQGcFmaJgB",  # Viral faceless channel narrator (mapped to Adam)
-    "guy": "ErXwobaYiN019PkySvjV",          # Conversational storyteller (Antoni)
-    "swara": "21m00Tcm4TlvDq8ikWAM",        # Expressive female
-    "arnold": "VR6AewLTigWG4xSOukaG",       # Action / gruff voice
-    "thanos": "VR6AewLTigWG4xSOukaG",       # Villain style
+    # Most Popular Viral Premade Studio Voices (Verified HTTP 200 on Free & Paid APIs)
+    "adam": "pNInz6obpgDQGcFmaJgB",          # US Male Cinematic #1 Viral
+    "el_adam": "pNInz6obpgDQGcFmaJgB",
+    "george": "JBFqnCBsd6RMkjVDRZzb",        # Warm British Storyteller (Mystery / Storytelling)
+    "el_george": "JBFqnCBsd6RMkjVDRZzb",
+    "brian": "nPczCjzI2devNBz1zQrb",         # Deep Resonant American Documentary Narrator
+    "el_brian": "nPczCjzI2devNBz1zQrb",
+    "daniel": "onwK4e9ZLuTAKqWW03F9",        # Deep Authoritative British Broadcaster
+    "el_daniel": "onwK4e9ZLuTAKqWW03F9",
+    "bill": "pqHfZKP75CvOlQylNhV4",          # Wise Mature Documentary Narrator
+    "el_bill": "pqHfZKP75CvOlQylNhV4",
+    "callum": "N2lVS1w4EtoT3dr4eOWO",        # Gritty, Hoarse Intense Storyteller
+    "el_callum": "N2lVS1w4EtoT3dr4eOWO",
+    "liam": "TX3LPaxmHKxFdv7VOQHJ",          # Crisp Confident Youthful Narrator
+    "el_liam": "TX3LPaxmHKxFdv7VOQHJ",
+    "chris": "iP95p4xoKVk53GoZ742B",         # Natural Casual Podcast Host
+    "el_chris": "iP95p4xoKVk53GoZ742B",
+    "antoni": "ErXwobaYiN019PkySvjV",        # Upbeat Energetic Storytelling
+    "el_antoni": "ErXwobaYiN019PkySvjV",
+    "roger": "CwhRBWXzGAHq8TQ4Fs17",         # Classy Laid-Back Baritone
+    "el_roger": "CwhRBWXzGAHq8TQ4Fs17",
+    "will": "bIHbv24MWmeRgasZH58o",          # Warm Friendly Storyteller
+    "el_will": "bIHbv24MWmeRgasZH58o",
+    "eric": "cjVigY5qzO86Huf0OWal",          # Friendly Conversational Male
+    "el_eric": "cjVigY5qzO86Huf0OWal",
+    "charlie": "IKne3meq5aSn9XLyUdCD",       # Natural Australian Storyteller
+    "el_charlie": "IKne3meq5aSn9XLyUdCD",
+    "harry": "SOYHLrjzK2X1ezoPC6cr",         # Intense Dramatic Youth Male
+    "el_harry": "SOYHLrjzK2X1ezoPC6cr",
+    "arnold": "VR6AewLTigWG4xSOukaG",        # Action / Gruff Voice
+    "el_arnold": "VR6AewLTigWG4xSOukaG",
+    "thanos": "VR6AewLTigWG4xSOukaG",
+    "matilda": "XrExE9yKIg1WjnnlVkGX",       # Warm Expressive Female Storyteller
+    "el_matilda": "XrExE9yKIg1WjnnlVkGX",
+    "alice": "Xb7hH8MSUJpSbSDYk0k2",         # Confident Clear British Female
+    "el_alice": "Xb7hH8MSUJpSbSDYk0k2",
+    "sarah": "EXAVITQu4vr4xnSDxMaL",         # Soft Intimate Female Narrator
+    "el_sarah": "EXAVITQu4vr4xnSDxMaL",
+    "lily": "pFZP5JQG7iQjIQuC4Bku",          # Velvety British Female Storyteller
+    "el_lily": "pFZP5JQG7iQjIQuC4Bku",
+    "jessica": "cgSgspJ2msm6clMCkdW9",       # Expressive Conversational Female
+    "el_jessica": "cgSgspJ2msm6clMCkdW9",
+    "laura": "FGY2WhTYpPnrIDTdsKH5",         # Upbeat Clear Female
+    "el_laura": "FGY2WhTYpPnrIDTdsKH5",
+    "river": "SAz9YHcvj6GT2YYXdXww",         # Calm Non-Binary Narrator
+    "el_river": "SAz9YHcvj6GT2YYXdXww",
+    # Legacy aliases
+    "madhur": "pNInz6obpgDQGcFmaJgB",
+    "rachel": "21m00Tcm4TlvDq8ikWAM",
+    "christopher": "pNInz6obpgDQGcFmaJgB",
+    "guy": "ErXwobaYiN019PkySvjV",
+    "swara": "21m00Tcm4TlvDq8ikWAM",
 }
+
+
+def parse_elevenlabs_spec(
+    voice: Optional[str],
+    default_model: str = "eleven_multilingual_v2",
+) -> tuple[str, str, bool]:
+    """Return (resolved_slug, model_id, is_explicit_elevenlabs) for a voice identifier."""
+    raw = (voice or "").strip()
+    low = raw.lower()
+    model_id = default_model or "eleven_multilingual_v2"
+
+    for prefix, forced_model in (("el_v3:", "eleven_v3"), ("el_v2:", "eleven_multilingual_v2"), ("elevenlabs:", default_model)):
+        if low.startswith(prefix):
+            raw = raw[len(prefix):].strip()
+            low = raw.lower()
+            model_id = forced_model
+            break
+
+    if low.startswith("el_v3_"):
+        low = "el_" + low[len("el_v3_"):]
+        model_id = "eleven_v3"
+
+    raw_id = len(raw) >= 18 and raw.isalnum()
+    explicit_slug = low.startswith("el_") or low in (
+        "george", "brian", "bill", "callum", "liam", "chris", "antoni",
+        "roger", "will", "eric", "charlie", "harry", "arnold",
+        "matilda", "alice", "sarah", "lily", "jessica", "laura", "river",
+        "adam", "daniel",
+    )
+    return raw if raw_id else low, model_id, bool(raw_id or explicit_slug)
+
+
+def is_explicit_elevenlabs_voice(voice: Optional[str]) -> bool:
+    """True when the voice is explicitly an ElevenLabs OpenMontage studio voice."""
+    _, _, is_el = parse_elevenlabs_spec(voice)
+    return is_el
 
 
 class TimedWord(BaseModel):
@@ -232,9 +309,8 @@ class TTSEngine:
         cfg = get_config()
         voice_key = default_voice or cfg.voice.default_voice
         self.default_voice = get_voice_id(voice_key)
-        # For Hindi voices, default to brisk energetic pacing (+4%) for lively Shorts delivery
-        is_hindi = "hi-IN" in self.default_voice or (voice_key and voice_key.lower() in ("madhur", "swara"))
-        default_rate = "+4%" if is_hindi else (cfg.voice.rate or "+0%")
+        # Default pacing respects configured speed (0.90x / -10% unless caller overrides)
+        default_rate = cfg.voice.rate or "-10%"
         self.rate = rate or default_rate
         self.pitch = pitch or cfg.voice.pitch or "+0Hz"
         self.elevenlabs_api_key = cfg.elevenlabs_api_key
@@ -247,14 +323,19 @@ class TTSEngine:
         api_key: Optional[str] = None,
         scenes: Optional[List[Any]] = None,
         allow_unconstrained_duration: bool = False,
+        model_id: Optional[str] = None,
+        style: Optional[str] = None,
     ) -> TTSResult:
-        """Synthesize voiceover using ElevenLabs API with character-level alignment."""
+        """Synthesize voiceover using ElevenLabs API (v2 with timestamps or v3 expressive)."""
         has_devanagari = any("\u0900" <= c <= "\u097f" for c in text)
-        v_key = (voice or "").lower().strip()
+        v_key, parsed_model, is_explicit_el = parse_elevenlabs_spec(
+            voice, default_model=model_id or "eleven_multilingual_v2"
+        )
+        chosen_model = model_id or parsed_model or "eleven_multilingual_v2"
 
-        if len(v_key) >= 18 and not (" " in v_key):
-            voice_id = voice
-        elif v_key in ELEVENLABS_VOICES:
+        if len(v_key) >= 18 and v_key.isalnum() and v_key not in ELEVENLABS_VOICES:
+            voice_id = v_key
+        elif v_key in ELEVENLABS_VOICES and is_explicit_el:
             voice_id = ELEVENLABS_VOICES[v_key]
         elif has_devanagari or v_key in ("madhur", "swara", "hindi", "hi"):
             voice_id = os.getenv("ELEVENLABS_HINDI_VOICE_ID", "").strip()
@@ -265,41 +346,78 @@ class TTSEngine:
         else:
             voice_id = ELEVENLABS_VOICES.get(v_key, "pNInz6obpgDQGcFmaJgB")
 
-        print_info(f"Synthesizing ElevenLabs voiceover (Voice ID: {voice_id}, Model: eleven_multilingual_v2)...")
+        active_key = api_key or self.elevenlabs_api_key
+        print_info(f"🎙️ Synthesizing ElevenLabs voiceover (Voice: {voice_id}, Model: {chosen_model})...")
 
-        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/with-timestamps"
         language_code = "hi" if has_devanagari or v_key in {"madhur", "swara", "akashvani", "hindi", "hi"} else "en"
-        payload = json.dumps({
+        style_low = (style or "").lower()
+        el_stability = 0.38 if any(k in style_low for k in ("whisper", "soft", "intimate")) else (
+            0.35 if any(k in style_low for k in ("commanding", "intense", "punch")) else 0.48
+        )
+        el_style = 0.25 if chosen_model != "eleven_v3" else 0.0
+
+        req_body: Dict[str, Any] = {
             "text": text,
-            "model_id": "eleven_multilingual_v2",
-            "language_code": language_code,
+            "model_id": chosen_model,
             "voice_settings": {
-                "stability": 0.50,
-                "similarity_boost": 0.75,
-                "style": 0.0,
+                "stability": el_stability,
+                "similarity_boost": 0.78,
+                "style": el_style,
                 "use_speaker_boost": True,
             },
-        }).encode("utf-8")
+        }
+        if chosen_model != "eleven_v3" or has_devanagari:
+            req_body["language_code"] = language_code
+        payload = json.dumps(req_body).encode("utf-8")
 
-        req = urllib.request.Request(
-            url,
-            data=payload,
-            headers={
-                "xi-api-key": api_key,
-                "Content-Type": "application/json",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-
-        raw_audio = base64.b64decode(data["audio_base64"])
         output_audio_path.parent.mkdir(parents=True, exist_ok=True)
+        align: Dict[str, Any] = {}
+        used_plain = False
+
+        if chosen_model == "eleven_v3":
+            # eleven_v3 supports standard endpoint cleanly; fallback if needed
+            try:
+                url_wt = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/with-timestamps"
+                req = urllib.request.Request(
+                    url_wt,
+                    data=payload,
+                    headers={"xi-api-key": active_key, "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                raw_audio = base64.b64decode(data["audio_base64"])
+                align = data.get("alignment", {})
+            except urllib.error.HTTPError as herr:
+                if herr.code not in (400, 404, 422):
+                    raise
+                used_plain = True
+        else:
+            url_wt = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/with-timestamps"
+            req = urllib.request.Request(
+                url_wt,
+                data=payload,
+                headers={"xi-api-key": active_key, "Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            raw_audio = base64.b64decode(data["audio_base64"])
+            align = data.get("alignment", {})
+
+        if used_plain:
+            url_plain = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+            req_plain = urllib.request.Request(
+                url_plain,
+                data=payload,
+                headers={"xi-api-key": active_key, "Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req_plain, timeout=60) as resp:
+                raw_audio = resp.read()
+
         with open(output_audio_path, "wb") as f:
             f.write(raw_audio)
 
         duration = get_media_duration(output_audio_path)
 
-        align = data.get("alignment", {})
         chars = align.get("characters", [])
         starts = align.get("character_start_times_seconds", [])
         ends = align.get("character_end_times_seconds", [])
@@ -338,6 +456,15 @@ class TTSEngine:
                     duration=round(current_end - current_start, 3),
                 )
             )
+
+        if not words and duration > 0:
+            tokens = text.split()
+            if tokens:
+                step = duration / len(tokens)
+                for idx_t, tok in enumerate(tokens):
+                    ws = round(idx_t * step, 3)
+                    we = round(min(duration, (idx_t + 1) * step), 3)
+                    words.append(TimedWord(word=tok, start=ws, end=we, duration=round(max(0.05, we - ws), 3)))
 
         is_vertical_short = not allow_unconstrained_duration and (scenes is not None and len(scenes) <= 9)
         if is_vertical_short and duration > 58.5:
@@ -451,6 +578,9 @@ class TTSEngine:
         height: int = 1920,
         scenes: Optional[List[Any]] = None,
         allow_unconstrained_duration: bool = False,
+        style: Optional[str] = None,
+        model_id: Optional[str] = None,
+        allow_elevenlabs_fallback: bool = True,
     ) -> TTSResult:
         """Synchronous wrapper to run async synthesis (safe inside running event loops)."""
         try:
@@ -473,6 +603,9 @@ class TTSEngine:
                         height=height,
                         scenes=scenes,
                         allow_unconstrained_duration=allow_unconstrained_duration,
+                        style=style,
+                        model_id=model_id,
+                        allow_elevenlabs_fallback=allow_elevenlabs_fallback,
                     )
                 )
                 return future.result()
@@ -488,6 +621,9 @@ class TTSEngine:
                 height=height,
                 scenes=scenes,
                 allow_unconstrained_duration=allow_unconstrained_duration,
+                style=style,
+                model_id=model_id,
+                allow_elevenlabs_fallback=allow_elevenlabs_fallback,
             )
         )
 
@@ -502,37 +638,62 @@ class TTSEngine:
         height: int = 1920,
         scenes: Optional[List[Any]] = None,
         allow_unconstrained_duration: bool = False,
+        style: Optional[str] = None,
+        model_id: Optional[str] = None,
+        allow_elevenlabs_fallback: bool = True,
     ) -> TTSResult:
         """Synthesize text into speech and extract word & sentence boundaries."""
         # Resolve auto voice here too, so scheduled/batch paths are safe even when
         # they call TTSEngine directly without passing through DirectorEngine.
         requested_voice = str(voice or "").strip()
-        if requested_voice.lower() in ("charon", "puck", "aoede", "kore", "fenrir") or requested_voice.lower().startswith("gemini"):
+
+        from autotube.voice.voice_cloner import VoiceCloneEngine, is_cloned_voice_id
+        if is_cloned_voice_id(requested_voice):
+            cloner = VoiceCloneEngine(default_voice=requested_voice)
+            return await asyncio.to_thread(
+                cloner.synthesize,
+                text=text,
+                output_audio_path=output_audio_path,
+                voice=requested_voice,
+                scenes=scenes,
+                rate=rate,
+                pitch=pitch,
+                style=style,
+            )
+
+        from autotube.voice.gemini_tts import is_gemini_voice_id
+        if is_gemini_voice_id(requested_voice):
             from autotube.voice.gemini_tts import GeminiTTSEngine
             gemini_engine = GeminiTTSEngine()
             return gemini_engine.synthesize(
                 text=text,
                 output_audio_path=output_audio_path,
-                voice=requested_voice.capitalize(),
+                voice=requested_voice,
                 scenes=scenes,
+                style=style,
+                rate=rate or self.rate,
             )
 
-        if requested_voice.lower() in ("voicestudio", "local_voice", "omnivoice", "voicestudio_local") or requested_voice.lower().startswith("voicestudio:"):
+        req_low = requested_voice.lower()
+        if req_low in ("voicestudio", "local_voice", "omnivoice", "voicestudio_local", "voicestudio_cosmochro", "cosmochro_calm") or req_low.startswith("voicestudio"):
             from autotube.voice.voicestudio_engine import VoiceStudioEngine
+            from autotube.voice.audio_effects import DEFAULT_VOICE_SPEED, normalize_voice_speed
             vs_engine = VoiceStudioEngine()
             return vs_engine.synthesize(
                 text=text,
                 output_audio_path=output_audio_path,
                 voice=requested_voice,
+                speed=normalize_voice_speed(rate if rate is not None else self.rate, default=DEFAULT_VOICE_SPEED),
                 scenes=scenes,
             )
 
         if requested_voice.lower() in {"", "auto", "automatic", "smart"}:
             voice = choose_subject_voice("", text, language="auto")
         has_devanagari = sum("\u0900" <= c <= "\u097f" for c in text) >= 5
-        # If text is in Devanagari script, an English-only voice will fail in Edge-TTS.
-        # Seamlessly auto-switch to an equivalent Hindi catalog voice.
-        if has_devanagari:
+        _, _, is_explicit_el = parse_elevenlabs_spec(voice, default_model=model_id or "eleven_multilingual_v2")
+        # If text is in Devanagari script, an English-only Edge voice will fail in Edge-TTS.
+        # Seamlessly auto-switch to an equivalent Hindi catalog voice (unless explicit ElevenLabs).
+        if has_devanagari and not is_explicit_el:
             v_key = str(voice or "").lower().strip()
             if v_key.startswith("en_") or any(k in v_key for k in ("christopher", "guy", "aria", "andrew", "ryan")):
                 matched_hi = "hi_cinematic_female" if ("female" in v_key or "aria" in v_key) else (
@@ -545,10 +706,12 @@ class TTSEngine:
                 voice = matched_hi
 
         # Smart Hindi Phonetic Normalization (Devanagari, Number Expansion, Acronyms, Loanwords)
-        is_hindi_target = (
-            "hi-IN" in str(voice or "").lower()
-            or any(k in str(voice or "").lower() for k in ("hi", "hindi", "madhur", "swara", "akashvani"))
-            or has_devanagari
+        is_hindi_target = has_devanagari or (
+            not is_explicit_el and (
+                "hi-in" in str(voice or "").lower()
+                or str(voice or "").lower().startswith("hi")
+                or any(k in str(voice or "").lower() for k in ("hindi", "madhur", "swara", "akashvani"))
+            )
         )
         if is_hindi_target:
             from autotube.voice.hindi_normalizer import normalize_hindi_for_tts
@@ -571,16 +734,14 @@ class TTSEngine:
                         except Exception:
                             pass
 
-        # Tier 1: ElevenLabs only for explicit/raw ElevenLabs IDs or legacy aliases.
-        # Modern AutoTube catalog profiles are backed by specific native Edge-TTS voices;
-        # sending those friendly IDs to ElevenLabs would otherwise collapse them to Adam.
-        v_key = (voice or "").lower().strip()
-        raw_elevenlabs_id = bool(voice) and len(str(voice).strip()) >= 18 and " " not in str(voice).strip()
+        # Tier 1: ElevenLabs for explicit studio voices (el_*, george, brian, adam, etc.) or raw voice IDs.
+        v_key, _, is_explicit_el = parse_elevenlabs_spec(voice, default_model=model_id or "eleven_multilingual_v2")
+        raw_elevenlabs_id = bool(v_key) and len(v_key) >= 18 and v_key.isalnum()
         legacy_elevenlabs_alias = v_key in set(ELEVENLABS_VOICES) and not v_key.startswith(("hi_", "en_"))
-        use_elevenlabs = bool(self.elevenlabs_api_key) and (raw_elevenlabs_id or legacy_elevenlabs_alias)
+        use_elevenlabs = bool(self.elevenlabs_api_key) and (is_explicit_el or raw_elevenlabs_id or legacy_elevenlabs_alias)
 
-        # Hindi aliases must never silently use an English-premade ElevenLabs voice.
-        if is_hindi_target and not raw_elevenlabs_id:
+        # Generic Hindi aliases (like 'madhur'/'swara') must not silently route to English ElevenLabs unless configured.
+        if is_hindi_target and not is_explicit_el and not raw_elevenlabs_id:
             use_elevenlabs = bool(
                 self.elevenlabs_api_key
                 and os.getenv("ELEVENLABS_HINDI_VOICE_ID", "").strip()
@@ -588,7 +749,7 @@ class TTSEngine:
 
         if use_elevenlabs:
             try:
-                return await asyncio.to_thread(
+                el_res = await asyncio.to_thread(
                     self._synthesize_elevenlabs,
                     text=text,
                     output_audio_path=output_audio_path,
@@ -596,14 +757,37 @@ class TTSEngine:
                     api_key=self.elevenlabs_api_key,
                     scenes=scenes,
                     allow_unconstrained_duration=allow_unconstrained_duration,
+                    model_id=model_id,
+                    style=style,
                 )
+                from autotube.voice.audio_effects import normalize_voice_speed, scale_tts_result_speed
+                resolved_speed = normalize_voice_speed(rate if rate is not None else self.rate, default=1.0)
+                if abs(resolved_speed - 1.0) >= 0.015:
+                    el_res = scale_tts_result_speed(el_res, resolved_speed, apply_audio=True)
+                return el_res
             except Exception as e:
+                if not allow_elevenlabs_fallback:
+                    raise
                 print_warning(
                     f"ElevenLabs synthesis unavailable or quota reached ({e}). Falling back to native Edge-TTS..."
                 )
 
         profile = get_voice_profile(voice)
         selected_voice = profile.edge_voice_id if profile else (get_voice_id(voice) if voice else self.default_voice)
+        # Only auto-fix to Hindi Edge-TTS when:
+        # 1. Text has Devanagari AND
+        # 2. The resolved Edge voice is English-only (not hi-IN already) AND
+        # 3. The original voice wasn't a Gemini/ElevenLabs/clone/explicit voice (those route before this code)
+        from autotube.voice.gemini_tts import is_gemini_voice_id as _is_gemini
+        _is_non_edge_voice = (
+            _is_gemini(str(voice or ""))
+            or is_explicit_el
+            or raw_elevenlabs_id
+            or str(voice or "").startswith(("joker_clone", "clone_"))
+        )
+        if has_devanagari and not _is_non_edge_voice and "hi-in" not in str(selected_voice or "").lower():
+            is_fem = (profile and str(profile.gender or "").lower() == "female") or ("female" in str(voice or "").lower())
+            selected_voice = "hi-IN-SwaraNeural" if is_fem else "hi-IN-MadhurNeural"
         is_akashvani = any(k in (voice or "").lower() for k in ("akashvani", "akashwani"))
         is_thanos = any(k in (voice or "").lower() for k in ("thanos", "warlord", "titan")) or any(k in selected_voice.lower() for k in ("roger", "thanos"))
         is_hindi = "hi-IN" in selected_voice or (voice and any(k in voice.lower() for k in ("hi", "hindi", "madhur", "swara", "akashvani")))

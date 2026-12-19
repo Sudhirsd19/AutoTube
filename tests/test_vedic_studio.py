@@ -174,9 +174,13 @@ def test_api_vedic_optimize(client):
     assert data["word_count"] > 30
 
 
-def test_api_director_publish_mocked(client, tmp_path):
+def test_api_director_publish_mocked(client, tmp_path, monkeypatch):
     """Test POST /api/director/publish endpoint with mocked uploader."""
+    import autotube.web.app as web_app_mod
     from autotube.web.app import PROJECT_ROOT
+
+    monkeypatch.setattr(web_app_mod, "PUBLISH_TRACKER_FILE", tmp_path / "local_publish_tracker.json")
+    monkeypatch.setattr(web_app_mod, "PUBLISHED_HISTORY_FILE", tmp_path / "published_history.json")
     dummy_video = PROJECT_ROOT / "output" / "shorts" / "test_vedic_short.mp4"
     dummy_video.parent.mkdir(parents=True, exist_ok=True)
     dummy_video.write_bytes(b"dummy video data")

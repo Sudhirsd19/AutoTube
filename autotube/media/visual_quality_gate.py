@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 import shutil
 import re
 import time
@@ -15,16 +16,19 @@ from typing import Any, Dict, List, Optional
 import imageio_ffmpeg
 
 
-GEMINI_HTTP_TIMEOUT_MS = int(os.getenv("AUTOTUBE_GEMINI_HTTP_TIMEOUT_MS", "60000"))
+GEMINI_HTTP_TIMEOUT_MS = int(os.getenv("AUTOTUBE_GEMINI_HTTP_TIMEOUT_MS", "25000"))
+_QUOTA_COOLDOWN_SECONDS = int(os.getenv("AUTOTUBE_GEMINI_429_COOLDOWN_SEC", "120"))
+_QUOTA_COOLDOWN_LOCK = threading.Lock()
+_MODEL_QUOTA_COOLDOWN_UNTIL: Dict[str, float] = {}
 
 
 class VisualQualityGate:
     """Final frame-level QA. Uses Gemini when GEMINI_API_KEY is present."""
 
     MODELS = (
-        "gemini-3.5-flash-lite",
         "gemini-3.1-flash-lite",
         "gemini-flash-lite-latest",
+        "gemini-3.5-flash-lite",
         "gemini-3.5-flash",
         "gemini-3.8-flash",
         "gemini-3-flash-preview",
@@ -35,6 +39,7 @@ class VisualQualityGate:
         self.min_coverage = min_coverage
         self.strict = os.getenv("AUTOTUBE_FRAME_QA_STRICT", "1").lower() in {"1", "true", "yes"}
         self._client = None
+        self._live_client_key: Optional[str] = None
 
     def _get_client(self):
         if self._client is not None:
@@ -56,12 +61,14 @@ class VisualQualityGate:
                 api_key=key,
                 http_options=types.HttpOptions(
                     timeout=GEMINI_HTTP_TIMEOUT_MS,
-                    retry_options=types.HttpRetryOptions(attempts=3),
+                    retry_options=types.HttpRetryOptions(attempts=1),
                 ),
             )
+            self._live_client_key = key[-8:] if len(key) >= 8 else key
         except Exception as exc:
             print(f"[FrameQA] Gemini client initialization failed: {type(exc).__name__}: {exc}")
             self._client = None
+            self._live_client_key = None
         return self._client
 
     def verify(self, asset_path: Path, narration: str, scene_plan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -98,11 +105,18 @@ class VisualQualityGate:
 
         plan = scene_plan or {}
         is_cta_or_outro = False
+        def _has_keyword(text: str, kw: str) -> bool:
+            if not kw:
+                return False
+            if all(ord(c) < 128 for c in kw):
+                return bool(re.search(rf"(?<![a-z0-9_]){re.escape(kw)}(?![a-z0-9_])", text))
+            return kw in text
+
         lower_narr = narration.lower()
         plan_subj = str(plan.get("subject", "")).lower()
         if (
             any(
-                w in lower_narr
+                _has_keyword(lower_narr, w)
                 for w in (
                     "subscribe",
                     "subscribers",
@@ -124,7 +138,7 @@ class VisualQualityGate:
                 )
             )
             or bool(plan.get("is_outro"))
-            or any(w in plan_subj for w in ("outro", "finale", "grand finale", "cta"))
+            or any(_has_keyword(plan_subj, w) for w in ("outro", "finale", "grand finale", "cta"))
         ):
             is_cta_or_outro = True
 
@@ -132,7 +146,21 @@ class VisualQualityGate:
         avoid_list = list(plan.get("avoid", []))
 
         # Auto-infer strict must_show and avoid if missing or loose based on comprehensive domain rules
-        combined_context = (str(plan.get("subject", "")) + " " + str(plan.get("description", "")) + " " + narration).lower()
+        must_show_str = " ".join(str(m) for m in must_show_list)
+        combined_context = (
+            f"{plan.get('subject', '')} {plan.get('description', '')} {must_show_str} {narration}"
+        ).lower()
+        human_scene_markers = (
+            "scientist", "researcher", "astronaut", "human", "person", "people", "man", "woman",
+            "child", "doctor", "observer", "sleep", "sleeping", "asleep", "bed", "bedroom", "dream",
+            "blink", "blinking", "eyelid", "eye contact", "eye", "eyes", "pupil", "face", "portrait",
+            "speaker", "talking", "conversation", "expression", "body language", "crowd", "audience",
+            "meditate", "meditating", "meditation", "warrior", "scribe",
+            "वैज्ञानिक", "अंतरिक्ष यात्री", "इंसान", "व्यक्ति", "लोग", "नींद", "सोते", "पलक",
+            "आंख", "आँख", "चेहरा", "बातचीत", "वक्ता", "इशारा",
+        )
+        has_human_subject = any(_has_keyword(combined_context, hk) for hk in human_scene_markers)
+
         domain_rules = [
             # Comedy, Standup, Talent Shows & Viral Entertainment
             (
@@ -197,10 +225,14 @@ class VisualQualityGate:
             ),
         ]
         for kws, auto_show, auto_avoid in domain_rules:
-            if any(kw in combined_context for kw in kws):
+            if any(_has_keyword(combined_context, kw) for kw in kws):
                 if not must_show_list or len(must_show_list) <= 1:
                     must_show_list.append(auto_show)
-                avoid_list.extend(auto_avoid)
+                filtered_avoid = [
+                    a for a in auto_avoid
+                    if not (has_human_subject and a in ("human faces", "actors", "people talking"))
+                ]
+                avoid_list.extend(filtered_avoid)
                 break
 
         if is_cta_or_outro and isinstance(must_show_list, list):
@@ -219,7 +251,7 @@ TARGET SUBJECT: {plan.get("subject", "")}
 MUST SHOW: {json.dumps(must_show_list, ensure_ascii=False)}
 MUST AVOID: {json.dumps(avoid_list, ensure_ascii=False)}
 
-Judge ONLY the supplied video frames or the supplied still image.
+{"NOTE ON FINAL RENDERED COMPOSITE SCREENSHOT: This image was captured from the final rendered video, so bottom subtitle pills, top hook banners, and outro Follow/Subscribe banners are OUR OWN intentional UI overlays. Do NOT penalize for those overlays; evaluate ONLY the underlying footage for blankness, proper framing/no cutoff, and 100% match with the narration." if plan.get("is_rendered_composite") else "Judge ONLY the supplied video frames or the supplied still image."}
 Guidelines:
 - 100% LITERAL ENTITY & SPECIES FIDELITY:
   * Visuals MUST genuinely depict the EXACT TARGET SUBJECT and scene narration. 75% loose match is NOT enough; it must be 100% relevant.
@@ -230,8 +262,11 @@ Guidelines:
 - STRICT BAN ON DISTANT SPECKS & TINY SILHOUETTES:
   * The subject MUST be prominent, clearly visible, detailed, and identifiable in the frame (e.g. sharp close-up, dramatic mid-shot, or dynamic action).
   * If the subject is just a tiny, distant, unidentifiable speck or dot in an empty sky or blurry haze, REJECT it immediately ('distant_unidentifiable_speck', confidence < 50).
-- STRICT BAN ON LETTERBOXING & WATERMARKS:
-  * Footage MUST fill the full screen cleanly. Any footage with black bars, blurry top/bottom letterbox bars, or prominent channel watermarks/logos MUST BE REJECTED ('unwanted_borders_or_watermark').
+- STRICT BAN ON BLANK FRAMES, SEVERE CROPPING, SOLID BLACK BARS & WATERMARKS:
+  * If the frames show a blank screen, solid dark/navy/black color, empty gradient with no real subject visual, or missing video footage, REJECT IMMEDIATELY ('blank_empty_frame', confidence=0).
+  * If the key subject (e.g. a person's eyes, face, or main object) is badly sliced/cut off at the frame edges or absurdly over-zoomed (like a blurry partial ear/nostril), REJECT ('subject_cut_off_or_cropped').
+  * REJECT harsh solid black letterbox/pillarbox bars or prominent channel logos/watermarks ('unwanted_borders_or_watermark'). (Note: a full-bleed blurred matching ambient vertical background gently framing an uncropped centered landscape subject IS acceptable as long as there are no solid black bars and the main subject is completely visible and clear!)
+  * {"IGNORE AutoTube's own rendered captions/banners described above; reject ONLY if foreign third-party subtitles or watermarks clutter the underlying video." if plan.get("is_rendered_composite") else "REJECT IMMEDIATELY ('burned_in_subtitles_or_text', accepted=false) if the raw clip contains burned-in subtitles, dynamic captions, large centered or lower-third embedded text overlays, speech bubbles, news chyrons, or TikTok/Reels/Shorts watermarks baked onto the video!"}
 - STRICT BAN ON LAZY METAPHORS:
   * If the narration uses an analogy or metaphor (e.g. "flies fast like a fighter jet/aircraft", "eyes like a telescope", "mind like a computer"):
     The footage MUST depict the ACTUAL CORE ENTITY (e.g. the falcon in high-speed flight/clouds, the eye, the brain), NOT the modern machine!
@@ -245,10 +280,10 @@ Guidelines:
 - SPECIAL RULE FOR COMEDY, STAND-UP, TALENT SHOWS & VIRAL ENTERTAINMENT:
   * For comedy, standup, talent shows (e.g. India's Got Latent, Samay Raina, comedy club, roasting, judges panel), human performers, comedians on stage with microphones, audience laughing/clapping, and judges reacting ARE 100% VALID, INTENDED, AND EXPECTED!
   * Do NOT reject them as 'unwanted_human_actor'. Accept on-stage comedy performers, laughing crowds, microphone close-ups, and talent show stage settings.
-- ZERO TOLERANCE ON RANDOM HUMANS / ACTORS IN DOCUMENTARY & SCIENCE SUBJECTS:
-  Unless the narration or target subject explicitly describes a named human person, real interview, or living creator:
-  * NO random actors, movie/TV scenes, people in rooms/trains/offices, or talking heads are permitted.
-  * Footage containing human actors, random people walking in modern clothes, or costumes for space, deep ocean, geology, or ancient ruins MUST BE IMMEDIATELY REJECTED with violation 'unwanted_human_actor'.
+- {"VALID HUMAN SCENE RULE: This scene explicitly depicts a human subject/action (" + str(plan.get("subject", "")) + "). Real people performing that exact action (e.g. sleeping in bed, blinking eyes, talking, looking at camera, scientist/doctor) ARE 100% VALID AND EXPECTED — NEVER reject them under 'unwanted_human_actor'!" if has_human_subject else '''ZERO TOLERANCE ON RANDOM HUMANS / ACTORS IN NON-HUMAN DOCUMENTARY SUBJECTS:
+  Unless the narration or target subject explicitly describes a human person, human eyes/sleep/body language, or real interview:
+  * NO random actors, movie/TV scenes, people in rooms/trains/offices, or talking heads are permitted for deep space planets, galaxies, deep ocean abyss, or geological rocks.
+  * Footage containing random human actors in modern clothes for space, deep ocean abyss, or ancient ruins MUST BE IMMEDIATELY REJECTED with violation 'unwanted_human_actor'.'''}
   * Footage showing toy items (such as plastic/glass beads on a wooden table, craft supplies) for scientific or geological subjects MUST BE REJECTED with violation 'toy_item_mismatch'.
   * Footage showing terrestrial weather (rain, lightning, thunderstorms, forest) for deep space astronomy topics MUST BE REJECTED with violation 'terrestrial_weather_for_space'.
   * Footage showing terrestrial dry mountains for deep ocean abyss topics MUST BE REJECTED with violation 'terrestrial_mountain_for_ocean'.
@@ -263,6 +298,209 @@ Return JSON only:
 Accept when confidence >= {self.min_confidence}, coverage >= {self.min_coverage}, and there are no violations.
 """
 
+        try:
+            frames_for_call = frames
+            return self._evaluate_frames_with_prompt(
+                client=client,
+                path=path,
+                frames=frames_for_call,
+                is_still_image=is_still_image,
+                prompt=prompt,
+                is_cta_or_outro=is_cta_or_outro,
+            )
+        finally:
+            if not is_still_image:
+                self._cleanup_frames(frames)
+
+    def verify_cinema_clip(
+        self,
+        asset_path: Path,
+        narration: str,
+        character_hint: str = "",
+        mood: str = "",
+    ) -> Dict[str, Any]:
+        """Verify cinema/character reaction clips and estimate 9:16 horizontal subject center."""
+        path = Path(asset_path)
+        if not path.exists() or path.stat().st_size < 5000:
+            return {"accepted": False, "confidence": 0, "coverage": 0, "subject_center_x": 0.5, "reason": "Invalid clip.", "mode": "local"}
+
+        client = self._get_client()
+        if client is None:
+            return {
+                "accepted": True,
+                "confidence": None,
+                "coverage": None,
+                "subject_center_x": 0.5,
+                "crop_safe": True,
+                "reason": "Gemini vision unavailable; allowing local clip.",
+                "mode": "metadata_only",
+            }
+
+        frames = self._extract_frames(path, count=3)
+        if not frames:
+            return {"accepted": False, "confidence": 0, "coverage": 0, "subject_center_x": 0.5, "reason": "No frames extracted.", "mode": "cinema_qa"}
+
+        char_low = (character_hint or "").lower().strip()
+        actor_identity_rule = ""
+        if any(k in char_low for k in ("joker_joaquin", "joaquin", "arthur fleck")):
+            actor_identity_rule = (
+                "STRICT ACTOR LOCK: Target is ONLY Joaquin Phoenix as Arthur Fleck / Joker (Joker 2019). "
+                "REJECT immediately if you see Heath Ledger (2008 Dark Knight scarred Joker), Thomas Shelby, Patrick Bateman, or any other actor!"
+            )
+        elif any(k in char_low for k in ("joker_heath", "heath", "dark knight")) or char_low == "joker":
+            actor_identity_rule = (
+                "STRICT ACTOR LOCK: Target is ONLY Heath Ledger as The Joker (The Dark Knight 2008, scarred Glasgow smile). "
+                "REJECT immediately if you see Joaquin Phoenix (2019 Joker), Thomas Shelby, Patrick Bateman, or any other actor!"
+            )
+        elif any(k in char_low for k in ("shelby", "peaky", "cillian")):
+            actor_identity_rule = (
+                "STRICT ACTOR LOCK: Target is ONLY Cillian Murphy as Thomas Shelby (Peaky Blinders 1920s flat cap/suit). "
+                "REJECT immediately if you see ANY Joker, Patrick Bateman, or unrelated actor!"
+            )
+        elif any(k in char_low for k in ("bateman", "american psycho", "bale")):
+            actor_identity_rule = (
+                "STRICT ACTOR LOCK: Target is ONLY Christian Bale as Patrick Bateman (American Psycho). "
+                "REJECT immediately if you see ANY Joker, Thomas Shelby, or unrelated actor!"
+            )
+
+        prompt = f"""You are visual QA for a dark noir English cinematic YouTube Short (9:16 vertical).
+SCENE NARRATION: {narration}
+TARGET CHARACTER / MOOD: {character_hint or 'dark noir cinema or moody B-roll'} | {mood or 'intense stoic atmosphere'}
+{actor_identity_rule}
+
+Evaluate these frames strictly and return JSON only:
+{{
+  "confidence": 0-100,
+  "coverage": 0-100,
+  "accepted": true/false,
+  "subject_center_x": 0.0-1.0,
+  "crop_safe": true/false,
+  "has_text_or_watermark": true/false,
+  "reason": "short explanation",
+  "violations": []
+}}
+
+Rules:
+- {('Target character strictly matching the ACTOR LOCK above OR dark atmospheric noir scenery IS VALID.' if actor_identity_rule else 'Real movie/cinema characters (Heath Ledger Joker, Joaquin Phoenix Joker, Thomas Shelby, Patrick Bateman) OR dark atmospheric noir scenes ARE EXPECTED AND VALID.')}
+- REJECT immediately (accepted=false, add violation) if frames contain burned-in captions/subtitles, TikTok/IG/YouTube channel logos or watermarks, split-screen reaction boxes, cheap fan cosplay, or big black borders.
+- 'subject_center_x' must be the horizontal center (0.0 left edge to 1.0 right edge) of the primary actor's face/head (or 0.5 if centered/landscape).
+- 'crop_safe' must be true ONLY if cropping to a 9:16 vertical slice centered at 'subject_center_x' fits the primary subject cleanly without slicing off half their face or leaving an awkward two-shot edge split.
+- Accept when confidence >= 78, coverage >= 75, has_text_or_watermark == false, crop_safe == true, and violations is empty.
+"""
+        try:
+            res = self._evaluate_frames_with_prompt(
+                client=client,
+                path=path,
+                frames=frames,
+                is_still_image=False,
+                prompt=prompt,
+                is_cta_or_outro=False,
+                min_conf_override=78,
+                min_cov_override=75,
+                extra_fields=True,
+            )
+            res.setdefault("subject_center_x", 0.5)
+            res.setdefault("crop_safe", True)
+            if res.get("has_text_or_watermark"):
+                res["accepted"] = False
+            if res.get("mode") in ("frame_qa_transient_error", "frame_qa_error"):
+                res["accepted"] = True
+            return res
+        finally:
+            self._cleanup_frames(frames)
+
+    def verify_cropped_vertical_frame(self, asset_path: Path, subject_desc: str = "") -> Dict[str, Any]:
+        """Pass-2 QA on already-cropped 9:16 footage to ensure faces and safe caption zones fit cleanly."""
+        path = Path(asset_path)
+        if not path.exists() or path.stat().st_size < 5000:
+            return {"accepted": False, "reason": "Cropped file missing.", "mode": "post_crop_qa"}
+
+        client = self._get_client()
+        if client is None:
+            return {"accepted": True, "adjust_center_x": None, "reason": "Vision offline; assumed fit.", "mode": "metadata_only"}
+
+        is_img = path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+        frames = [path] if is_img else self._extract_frames(path, count=2)
+        if not frames:
+            return {"accepted": False, "reason": "No post-crop frames.", "mode": "post_crop_qa"}
+
+        prompt = f"""Inspect these ALREADY-CROPPED 9:16 vertical YouTube Shorts frames ({subject_desc or 'cinema/noir subject'}).
+Check if framing fits cleanly for mobile viewing:
+- Are face, eyes, or head cut off at the left, right, or top edge?
+- Is there any black bar, watermark, or unreadable blurry stretch?
+- Is the main subject safely framed so bottom-lower subtitles (bottom 28%) don't cover their eyes?
+
+Return JSON only:
+{{"confidence":0-100,"coverage":0-100,"accepted":true/false,"adjust_center_x":0.5,"reason":"one short sentence","violations":[]}}
+"""
+        try:
+            res = self._evaluate_frames_with_prompt(
+                client=client,
+                path=path,
+                frames=frames,
+                is_still_image=is_img,
+                prompt=prompt,
+                is_cta_or_outro=False,
+                min_conf_override=75,
+                min_cov_override=75,
+                extra_fields=True,
+            )
+            if res.get("mode") in ("frame_qa_transient_error", "frame_qa_error"):
+                res["accepted"] = True
+            return res
+        finally:
+            if not is_img:
+                self._cleanup_frames(frames)
+
+    @staticmethod
+    def detect_letterbox_crop(asset_path: Path) -> Optional[str]:
+        """Detect black letterbox/pillarbox margins using FFmpeg cropdetect."""
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        try:
+            proc = subprocess.run(
+                [ffmpeg, "-hide_banner", "-ss", "0.3", "-t", "2.0", "-i", str(asset_path), "-vf", "cropdetect=24:16:0", "-f", "null", "-"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=15,
+            )
+            crops = re.findall(r"crop=(\d+:\d+:\d+:\d+)", proc.stderr or "")
+            return crops[-1] if crops else None
+        except Exception:
+            return None
+
+    @staticmethod
+    def _cleanup_frames(frames: List[Path]) -> None:
+        for p in frames:
+            try:
+                p.unlink(missing_ok=True)
+            except Exception:
+                pass
+        if frames:
+            try:
+                shutil.rmtree(frames[0].parent, ignore_errors=True)
+            except Exception:
+                pass
+
+    def _evaluate_frames_with_prompt(
+        self,
+        client: Any,
+        path: Path,
+        frames: List[Path],
+        is_still_image: bool,
+        prompt: str,
+        is_cta_or_outro: bool,
+        min_conf_override: Optional[int] = None,
+        min_cov_override: Optional[int] = None,
+        extra_fields: bool = False,
+    ) -> Dict[str, Any]:
+        """Shared Gemini Vision evaluation with quota cooldown handling."""
+        image_mime_types = {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
+        }
         try:
             from google.genai import types
 
@@ -281,7 +519,17 @@ Accept when confidence >= {self.min_confidence}, coverage >= {self.min_coverage}
 
             last_err: Optional[Exception] = None
             is_transient_error = False
-            for model in self.MODELS:
+            req_conf = min_conf_override if min_conf_override is not None else self.min_confidence
+            req_cov = min_cov_override if min_cov_override is not None else self.min_coverage
+
+            for idx_m, model in enumerate(self.MODELS):
+                cooldown_key = f"{self._live_client_key}:{model}" if self._live_client_key else None
+                if cooldown_key:
+                    with _QUOTA_COOLDOWN_LOCK:
+                        until_ts = _MODEL_QUOTA_COOLDOWN_UNTIL.get(cooldown_key, 0.0)
+                    if time.time() < until_ts:
+                        is_transient_error = True
+                        continue
                 try:
                     response = client.models.generate_content(
                         model=model,
@@ -305,14 +553,13 @@ Accept when confidence >= {self.min_confidence}, coverage >= {self.min_coverage}
                         ):
                             if not violations and confidence >= 60:
                                 data["accepted"] = True
-                    # Strictly require meeting thresholds and absence of violations
                     accepted = (
                         bool(data.get("accepted", False))
-                        and confidence >= self.min_confidence
-                        and coverage >= self.min_coverage
+                        and confidence >= req_conf
+                        and coverage >= req_cov
                         and not violations
                     )
-                    return {
+                    out: Dict[str, Any] = {
                         "accepted": accepted,
                         "confidence": confidence,
                         "coverage": coverage,
@@ -322,27 +569,27 @@ Accept when confidence >= {self.min_confidence}, coverage >= {self.min_coverage}
                         "mode": "frame_qa",
                         "model": model,
                     }
+                    if extra_fields:
+                        for extra_key in ("subject_center_x", "crop_safe", "has_text_or_watermark", "adjust_center_x"):
+                            if extra_key in data:
+                                out[extra_key] = data[extra_key]
+                    return out
                 except Exception as exc:
                     last_err = exc
                     err_str = str(exc).lower()
-                    if any(k in err_str for k in ("503", "unavailable", "timeout", "timed out", "429", "resource_exhausted", "quota")):
+                    is_quota_429 = any(k in err_str for k in ("429", "resource_exhausted", "quota"))
+                    if is_quota_429 or any(k in err_str for k in ("503", "unavailable", "timeout", "timed out")):
                         is_transient_error = True
+                    if is_quota_429 and cooldown_key:
+                        with _QUOTA_COOLDOWN_LOCK:
+                            _MODEL_QUOTA_COOLDOWN_UNTIL[cooldown_key] = time.time() + _QUOTA_COOLDOWN_SECONDS
                     print(f"[FrameQA] Gemini model {model} failed: {type(exc).__name__}: {exc}")
-                    time.sleep(1.0)
+                    if not is_quota_429 and idx_m + 1 < len(self.MODELS):
+                        time.sleep(0.25)
                     continue
-        finally:
-            # A still image is an input asset and must never be removed by QA cleanup.
-            if not is_still_image:
-                for p in frames:
-                    try:
-                        p.unlink(missing_ok=True)
-                    except Exception:
-                        pass
-                if frames:
-                    try:
-                        shutil.rmtree(frames[0].parent, ignore_errors=True)
-                    except Exception:
-                        pass
+        except Exception as outer_exc:
+            last_err = outer_exc
+            is_transient_error = False
 
         if is_transient_error:
             return {

@@ -132,6 +132,7 @@ class FacebookReelsUploader:
         progress_callback: Optional[Callable[[int, str], None]] = None,
         language: Optional[str] = None,
         scheduled_publish_time: Optional[int] = None,
+        slot_key: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Upload a vertical 9:16 video to the connected Facebook Page as a Reel.
 
@@ -163,7 +164,8 @@ class FacebookReelsUploader:
             or any("\u0900" <= c <= "\u097F" for c in video_path.name)
         )
         if not is_hindi:
-            page_name = creds.get("page_name", "CosmoCronicle")
+            raw_pname = creds.get("page_name", "CosmoChronicle")
+            page_name = "CosmoChronicle" if raw_pname == "CosmoCronicle" else raw_pname
             msg = f"Facebook Page '{page_name}' is strictly reserved for Hindi Reels. Video '{video_path.name}' is English and was blocked from Facebook upload."
             print_warning(f"⛔ [Facebook Reels Guard] {msg}")
             return {"success": False, "skipped": True, "error": msg}
@@ -291,6 +293,7 @@ class FacebookReelsUploader:
                 content_type="reel",
                 scheduled_publish_time=scheduled_publish_time if is_scheduled else None,
                 video_state="SCHEDULED" if is_scheduled else "PUBLISHED",
+                slot_key=slot_key,
             )
 
             if progress_callback:
@@ -364,7 +367,9 @@ class FacebookReelsUploader:
                 parts.append(f"\n{short_desc}")
 
         # Facebook follow CTA (Guaranteed Ending Follow Hook)
-        p_name = self.load_credentials().get("page_name", "CosmoCronicle")
+        p_name = self.load_credentials().get("page_name", "CosmoChronicle")
+        if p_name == "CosmoCronicle":
+            p_name = "CosmoChronicle"
         follow_hook = f"👉 ऐसे ही रोंगटे खड़े कर देने वाले रहस्यों और अनसुने तथ्यों के लिए अभी @{p_name} पेज को FOLLOW करें! 🔔✨"
         if not any("FOLLOW" in p or "फॉलो करें" in p for p in parts):
             parts.append(f"\n{follow_hook}")
@@ -552,6 +557,7 @@ class FacebookReelsUploader:
         content_type: str = "reel",
         scheduled_publish_time: Optional[int] = None,
         video_state: str = "PUBLISHED",
+        slot_key: Optional[str] = None,
     ) -> None:
         """Record published or scheduled Reel details in history."""
         try:
@@ -573,6 +579,8 @@ class FacebookReelsUploader:
                 "published_at": int(time.time()),
                 "published_date": time.strftime("%Y-%m-%d %H:%M:%S"),
             }
+            if slot_key:
+                entry["slot_key"] = slot_key
             if scheduled_publish_time:
                 import datetime
                 entry["scheduled_publish_time"] = scheduled_publish_time

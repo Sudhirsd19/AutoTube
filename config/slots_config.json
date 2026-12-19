@@ -3,23 +3,24 @@
   "daily_target": 4,
   "autopilot_daemon": true,
   "review_before_upload": false,
-  "shorts_duration": 45,
+  "shorts_duration": 35,
   "render_engine": "openmontage",
   "presets": {
     "growth_4": [
       {
         "id": "slot_1",
-        "hour": 12,
+        "hour": 9,
         "minute": 0,
-        "tz": "EDT",
-        "niche": "Daily Rotating (Day-Wise)",
+        "tz": "EST",
+        "niche": "Daily Rotating Dark Mindset (Day-Wise)",
         "language": "English",
         "channel": "english",
-        "voice": "Puck",
+        "voice": "voicestudio_cosmochro",
         "format": "short",
+        "style": "noir_bw",
         "status": "ready",
-        "label": "12:00 PM EDT (US Lunch) - Daily Rotating Theme (English Short #1)",
-        "bgm": "auto"
+        "label": "09:00 AM EST (US Peak) - Dark Mindset Monologue (@cosmochro)",
+        "bgm": "noir_piano"
       },
       {
         "id": "slot_2",
@@ -39,15 +40,16 @@
         "id": "slot_3",
         "hour": 18,
         "minute": 30,
-        "tz": "EDT",
-        "niche": "Daily Rotating (Day-Wise)",
+        "tz": "EST",
+        "niche": "Daily Rotating Dark Psychology (Day-Wise)",
         "language": "English",
         "channel": "english",
-        "voice": "Puck",
+        "voice": "voicestudio_cosmochro",
         "format": "short",
+        "style": "noir_bw",
         "status": "ready",
-        "label": "06:30 PM EDT (US Prime Time) - Daily Rotating Theme (English Short #2)",
-        "bgm": "auto"
+        "label": "06:30 PM EST (US Prime) - Dark Psychology & Social Power (@cosmochro)",
+        "bgm": "noir_piano"
       },
       {
         "id": "slot_4",
@@ -60,7 +62,7 @@
         "voice": "Charon",
         "format": "short",
         "status": "ready",
-        "label": "08:30 PM IST (India Prime Time) - Daily Rotating Theme + FB Reel (Hindi Short #2)",
+        "label": "08:30 PM IST (India Prime Time) - Daily Rotating Theme #2 + FB Reel (Hindi Short #2)",
         "bgm": "auto"
       },
       {
@@ -68,13 +70,13 @@
         "hour": 17,
         "minute": 30,
         "tz": "IST",
-        "niche": "Tech & AI Trending News",
+        "niche": "Trending India, World, Tech & AI News",
         "language": "Hindi",
         "channel": "facebook",
         "voice": "none",
         "format": "fb_post",
         "status": "ready",
-        "label": "05:30 PM IST (India Evening) - Trending Tech/AI News Card + Poll (Facebook Post)",
+        "label": "05:30 PM IST (India Evening) - Trending News Card + Poll (Facebook Post)",
         "bgm": "none"
       }
     ],
@@ -697,17 +699,20 @@
   "slots": [
     {
       "id": "slot_1",
-      "hour": 12,
+      "hour": 9,
       "minute": 0,
-      "tz": "EDT",
-      "niche": "Daily Rotating (Day-Wise)",
+      "tz": "EST",
+      "niche": "Daily Rotating Dark Mindset (Day-Wise)",
       "language": "English",
       "channel": "english",
-      "voice": "Puck",
+      "voice": "voicestudio_cosmochro",
+      "voice_speed": 0.9,
+      "voice_dynamics": "off",
       "format": "short",
+      "style": "noir_bw",
       "status": "ready",
-      "label": "12:00 PM EDT (US Lunch) - Daily Rotating Theme (English Short #1)",
-      "bgm": "auto"
+      "label": "09:00 AM EST (US Peak) - Dark Mindset Monologue (@cosmochro)",
+      "bgm": "noir_piano"
     },
     {
       "id": "slot_2",
@@ -718,6 +723,8 @@
       "language": "Hindi",
       "channel": "hindi",
       "voice": "Charon",
+      "voice_speed": 0.9,
+      "voice_dynamics": "off",
       "format": "short",
       "status": "ready",
       "label": "01:30 PM IST (India Lunch) - Daily Rotating Theme + FB Reel (Hindi Short #1)",
@@ -727,15 +734,18 @@
       "id": "slot_3",
       "hour": 18,
       "minute": 30,
-      "tz": "EDT",
-      "niche": "Daily Rotating (Day-Wise)",
+      "tz": "EST",
+      "niche": "Daily Rotating Dark Psychology (Day-Wise)",
       "language": "English",
       "channel": "english",
-      "voice": "Puck",
+      "voice": "voicestudio_cosmochro",
+      "voice_speed": 0.9,
+      "voice_dynamics": "off",
       "format": "short",
+      "style": "noir_bw",
       "status": "ready",
-      "label": "06:30 PM EDT (US Prime Time) - Daily Rotating Theme (English Short #2)",
-      "bgm": "auto"
+      "label": "06:30 PM EST (US Prime) - Dark Psychology & Social Power (@cosmochro)",
+      "bgm": "noir_piano"
     },
     {
       "id": "slot_4",
@@ -746,9 +756,11 @@
       "language": "Hindi",
       "channel": "hindi",
       "voice": "Charon",
+      "voice_speed": 0.9,
+      "voice_dynamics": "off",
       "format": "short",
       "status": "ready",
-      "label": "08:30 PM IST (India Prime Time) - Daily Rotating Theme + FB Reel (Hindi Short #2)",
+      "label": "08:30 PM IST (India Prime Time) - Daily Rotating Theme #2 + FB Reel (Hindi Short #2)",
       "bgm": "auto"
     },
     {
@@ -756,13 +768,13 @@
       "hour": 17,
       "minute": 30,
       "tz": "IST",
-      "niche": "Tech & AI Trending News",
+      "niche": "Trending India, World, Tech & AI News",
       "language": "Hindi",
       "channel": "facebook",
       "voice": "none",
       "format": "fb_post",
       "status": "ready",
-      "label": "05:30 PM IST (India Evening) - Trending Tech/AI News Card + Poll (Facebook Post)",
+      "label": "05:30 PM IST (India Evening) - Trending News Card + Poll (Facebook Post)",
       "bgm": "none"
     }
   ],

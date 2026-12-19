@@ -44,71 +44,85 @@ class DailyNewsPostPipeline:
         """
         print_info("🚀 Starting Daily Facebook News Post Pipeline...")
 
-        # 1. Collect or prepare story
+        # 1. Collect or verify real trending news story (even when an override_topic is supplied)
         if override_topic:
-            print_info(f"Using override topic: {override_topic}")
-            story = {
-                "headline_en": override_topic,
-                "category": "TECH & AI UPDATE",
-                "tag_hindi": "ताज़ा टेक अपडेट",
-                "subject": override_topic.split()[0],
-                "summary": override_topic,
-                "search_query": override_topic,
-                "photo_credit": "Press / Global Media",
-            }
-            if override_image and Path(override_image).exists():
+            print_info(f"Collecting live trending news for requested topic: {override_topic}")
+            story = self.collector.get_todays_featured_story(topic_query=override_topic)
+            if override_image and Path(override_image).exists() and isinstance(story, dict) and not story.get("error"):
                 story["image_path"] = str(override_image)
-            else:
-                photo_path = self.collector.fetch_high_res_photo(
-                    search_query=override_topic,
-                    subject=override_topic.split()[0],
-                    category="TECH & AI UPDATE",
-                    headline=override_topic,
-                )
-                story["image_path"] = str(photo_path) if photo_path else ""
         else:
             story = self.collector.get_todays_featured_story()
 
+        if not story or story.get("error") or not str(story.get("headline_en") or "").strip():
+            err_msg = (story or {}).get("error") or "No fresh trending news story available today."
+            print_error(f"❌ Aborting news post pipeline: {err_msg}")
+            return {
+                "success": False,
+                "facebook_published": False,
+                "error": err_msg,
+            }
+
         raw_img = story.get("image_path")
         if not raw_img or not Path(raw_img).exists():
-            print_info("Story image not found locally; executing smart photo retrieval...")
-            photo_path = self.collector.fetch_high_res_photo(
-                search_query=story.get("search_query", story.get("subject", "")),
-                subject=story.get("subject", ""),
-                category=story.get("category", ""),
-                headline=story.get("headline_en", ""),
-            )
+            print_info("Story image not found locally; executing verified news photo retrieval...")
+            import inspect
+            photo_kwargs: Dict[str, Any] = {
+                "search_query": story.get("search_query", story.get("subject", "")),
+                "subject": story.get("subject", ""),
+                "category": story.get("category", ""),
+                "headline": story.get("headline_en", ""),
+            }
+            try:
+                sig_params = inspect.signature(self.collector.fetch_high_res_photo).parameters
+                if "source_url" in sig_params:
+                    photo_kwargs["source_url"] = story.get("source_url", "")
+                if "raw_headline" in sig_params:
+                    photo_kwargs["raw_headline"] = story.get("raw_headline", "")
+                if "rss_image_url" in sig_params:
+                    photo_kwargs["rss_image_url"] = story.get("image_url", "")
+            except (TypeError, ValueError):
+                pass
+            photo_path = self.collector.fetch_high_res_photo(**photo_kwargs)
+            if getattr(self.collector, "last_photo_credit", None):
+                story["photo_credit"] = self.collector.last_photo_credit
             if photo_path and Path(photo_path).exists():
                 raw_img = str(photo_path)
             else:
-                # Themed categorical fallback
+                # Strictly category-matched static archive fallback (never put sci-fi/tech art onto cricket or politics!)
                 fb_dir = PROJECT_ROOT / "assets" / "news_fallback"
                 cat_lower = str(story.get("category", "")).lower()
                 subj_lower = str(story.get("subject", "")).lower()
                 hl_lower = str(story.get("headline_en", "")).lower()
                 all_text = f"{cat_lower} {subj_lower} {hl_lower}"
+                fallback_file: Optional[Path] = None
 
                 if "jensen" in all_text or "nvidia" in all_text:
                     fallback_file = fb_dir / "jensen_huang.jpg"
-                elif "space" in all_text or "galaxy" in all_text or "mars" in all_text or "webb" in all_text:
+                elif "mars" in all_text and any(k in all_text for k in ("space", "nasa", "planet", "rover")):
+                    fallback_file = fb_dir / "mars_surface.jpg"
+                elif "webb" in all_text or "jwst" in all_text:
+                    fallback_file = fb_dir / "james_webb.jpg"
+                elif any(k in all_text for k in ("space", "galaxy", "isro", "nasa", "spacex")):
                     fallback_file = fb_dir / "space_galaxy.jpg"
                 elif "robot" in all_text or "automation" in all_text:
                     fallback_file = fb_dir / "robotics.jpg"
-                elif "quantum" in all_text or "chip" in all_text or "semiconductor" in all_text:
+                elif "quantum" in all_text or "semiconductor" in all_text:
                     fallback_file = fb_dir / "quantum_chip.jpg"
-                elif "bio" in all_text or "dna" in all_text or "medical" in all_text or "health" in all_text:
+                elif "biotech" in all_text or "dna" in all_text:
                     fallback_file = fb_dir / "biotech_dna.jpg"
-                elif "ai" in all_text or "intelligence" in all_text or "neural" in all_text:
+                elif any(k in all_text for k in ("openai", "chatgpt", "neural", "artificial intelligence")):
                     fallback_file = fb_dir / "ai_neural.jpg"
-                else:
-                    fallback_file = fb_dir / "future_tech.jpg"
 
-                if fallback_file.exists():
+                if fallback_file and fallback_file.exists():
                     raw_img = str(fallback_file)
-                    print_info(f"Using category fallback: {fallback_file.name}")
+                    print_info(f"Using strict category-matched fallback: {fallback_file.name}")
                 else:
-                    print_error("❌ Could not obtain high-resolution image for news card.")
-                    return {"success": False, "error": "No image available for news card generation."}
+                    print_error("❌ Could not obtain a headline-verified image for news card; aborting instead of mismatching image.")
+                    return {
+                        "success": False,
+                        "facebook_published": False,
+                        "error": "No verified news-matched image available for card generation.",
+                    }
 
         # 2. Generate Hindi Content & Poll
         print_info("✍️ Generating Hindi headline, breakdown & engagement poll...")
@@ -143,25 +157,28 @@ class DailyNewsPostPipeline:
         }
 
         # 4. Publish to Facebook if requested
-        if publish and self.fb_uploader.is_configured():
-            print_info("📤 Publishing news card to Facebook Page feed...")
-            pub_res = self.fb_uploader.publish_photo(
-                image_path=rendered_card,
-                caption=caption,
-            )
-            if pub_res.get("success"):
-                result["facebook_published"] = True
-                result["post_id"] = pub_res.get("post_id")
-                result["post_url"] = pub_res.get("post_url")
-                print_success(f"🎉 News post live on Facebook: {result['post_url']}")
+        if publish:
+            if self.fb_uploader.is_configured():
+                print_info("📤 Publishing news card to Facebook Page feed...")
+                pub_res = self.fb_uploader.publish_photo(
+                    image_path=rendered_card,
+                    caption=caption,
+                )
+                if pub_res.get("success"):
+                    result["facebook_published"] = True
+                    result["post_id"] = pub_res.get("post_id")
+                    result["post_url"] = pub_res.get("post_url")
+                    print_success(f"🎉 News post live on Facebook: {result['post_url']}")
+                else:
+                    result["success"] = False
+                    result["facebook_error"] = pub_res.get("error") or "Facebook photo upload failed"
+                    print_error(f"❌ Facebook publish failed: {result['facebook_error']}")
             else:
-                result["facebook_error"] = pub_res.get("error")
-                print_warning(f"Facebook publish did not complete: {pub_res.get('error')}")
+                result["success"] = False
+                result["facebook_error"] = "Facebook credentials not configured; card saved locally."
+                print_warning(result["facebook_error"])
         else:
-            if not publish:
-                print_info("ℹ️ Publish skipped (preview mode).")
-            else:
-                print_warning("Facebook credentials not configured; card saved locally.")
+            print_info("ℹ️ Publish skipped (preview mode).")
 
         self._record_post_history(result)
         return result
@@ -181,10 +198,16 @@ class DailyNewsPostPipeline:
                     except Exception:
                         history = []
             
+            story_obj = entry.get("story") or {}
             clean_entry = {
                 "title": entry.get("title"),
                 "card_path": entry.get("card_path"),
                 "caption": entry.get("caption"),
+                "story": {
+                    "headline_en": story_obj.get("headline_en", ""),
+                    "subject": story_obj.get("subject", ""),
+                    "category": story_obj.get("category", ""),
+                },
                 "facebook_published": entry.get("facebook_published", False),
                 "post_id": entry.get("post_id"),
                 "post_url": entry.get("post_url"),

@@ -8,7 +8,7 @@
       "language": "English",
       "token_file": "config/token_english.json",
       "default_privacy": "private",
-      "default_category": "28"
+      "default_category": "24"
     },
     "hindi": {
       "id": "hindi",

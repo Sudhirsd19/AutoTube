@@ -14,6 +14,13 @@ SPIRITUAL_KEYS = (
     "krishna", "कृष्ण", "arjuna", "अर्जुन",
 )
 
+DARK_MINDSET_KEYS = (
+    "dark mindset", "dark psychology", "joker", "batman", "thomas shelby",
+    "peaky blinders", "patrick bateman", "stoic", "sigma", "self respect",
+    "self-respect", "silent power", "manipulation", "frame control",
+    "cold truth", "discipline", "outrank", "outgrow", "loneliness", "guilt-trip",
+)
+
 
 SPACE_KEYS = (
     "black hole", "blackhole", "space", "antariksh", "brahmand", "galaxy",
@@ -64,6 +71,7 @@ VOICE_RULES: dict[str, dict[str, str]] = {
         "default": "Charon",
     },
     "en": {
+        "dark_mindset": "Algenib",
         "spiritual": "Charon",
         "space": "Charon",
         "science": "Puck",
@@ -112,6 +120,8 @@ def choose_subject_voice(title: str, script_text: str, language: str = "hi") -> 
         for key in SPIRITUAL_KEYS
     ):
         category = "spiritual"
+    elif lang == "en" and _has_any(text, DARK_MINDSET_KEYS):
+        category = "dark_mindset"
     elif _has_any(text, SPACE_KEYS):
         category = "space"
     elif _has_any(text, HISTORY_KEYS):
@@ -152,8 +162,18 @@ def is_voice_language_compatible(voice_id: str, language: str) -> bool:
     key = (voice_id or "").lower().strip()
     lang = detect_language("", language)
 
-    # Gemini 3.8 Flash TTS personas are fully multilingual (Hindi & English supported natively)
-    if key in {"charon", "puck", "aoede", "kore", "fenrir"} or key.startswith("gemini"):
+    from autotube.voice.gemini_tts import is_gemini_voice_id
+    from autotube.voice.tts_engine import is_explicit_elevenlabs_voice
+    from autotube.voice.voice_cloner import is_cloned_voice_id
+
+    # Cloned voices (Chatterbox EN/HI), ElevenLabs multilingual/v3, Gemini 3.1/3.8, & VoiceStudio support EN & HI
+    if (
+        is_cloned_voice_id(key)
+        or is_explicit_elevenlabs_voice(key)
+        or is_gemini_voice_id(key)
+        or key in {"cosmochro_calm", "custom_audio"}
+        or key.startswith(("gemini", "voicestudio", "openmontage"))
+    ):
         return True
 
     from autotube.voice.voices import get_voice_profile

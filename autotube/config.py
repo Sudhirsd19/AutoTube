@@ -72,7 +72,7 @@ class VideoConfig(BaseModel):
 class VoiceConfig(BaseModel):
     default_voice: str = "Charon"
     hindi_voice: str = "Charon"
-    rate: str = "+7%"
+    rate: str = "-10%"
     pitch: str = "-3Hz"
     volume: str = "+0%"
 
@@ -91,7 +91,7 @@ class YouTubeConfig(BaseModel):
         default_factory=lambda: PROJECT_ROOT / "config" / "token.json"
     )
     default_privacy: str = "private"
-    default_category: str = "28"
+    default_category: str = "24"
 
 
 class AppConfig(BaseModel):

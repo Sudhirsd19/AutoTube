@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any, List, Optional, Set
 
-from autotube.config import get_config
+from autotube.config import get_config, PROJECT_ROOT
 from autotube.media.stock_fetcher import StockFetcher
 from autotube.media.veo_generator import VeoQuotaExceededError, VeoVideoGenerator
 from autotube.media.visual_quality_gate import VisualQualityGate
@@ -628,12 +628,16 @@ def acquire_scene_visuals_waterfall(
         print_warning(f"MultiStockAggregator fallback notice: {multi_err}")
 
     # Synchronize slot_assets and scene_assets cleanly
+    fallback_queries = getattr(script, "visual_keywords", []) or [getattr(script, "topic", "scene")]
+    expected_count = len(scenes[:max_scenes]) if scenes else len(fallback_queries[:max_scenes])
     if 'slot_assets' not in locals() or not slot_assets:
         slot_assets = [None] * expected_count
         if 'scene_assets' in locals() and scene_assets:
             for idx, a in enumerate(scene_assets[:expected_count]):
                 if a is not None and Path(a).exists():
                     slot_assets[idx] = Path(a)
+    elif len(slot_assets) < expected_count:
+        slot_assets.extend([None] * (expected_count - len(slot_assets)))
 
     scene_assets = [Path(a) for a in slot_assets if a is not None and Path(a).exists()]
 
@@ -762,7 +766,10 @@ def acquire_scene_visuals_waterfall(
                         character_hint=char_hint,
                     )
                     if clip and clip.exists() and clip.stat().st_size > 20000 and clip not in used_paths:
-                        break
+                        from autotube.utils.file_utils import has_duplicate_file_content
+                        if not has_duplicate_file_content(clip, used_paths):
+                            break
+                        clip = None
 
                 if clip and clip.exists():
                     gate = VisualQualityGate(min_confidence=85, min_coverage=80)
@@ -813,7 +820,8 @@ def acquire_scene_visuals_waterfall(
                         image_path=gen_img,
                         output_path=output_dir / f"{slug}_ai_motion_scene_{m_idx+1:02d}.mp4",
                         duration=4.0,
-                        orientation=orientation,
+                        width=target_w,
+                        height=target_h,
                         motion_type=m_idx,
                     )
                     if motion_clip and motion_clip.exists() and motion_clip not in used_paths:
@@ -836,12 +844,23 @@ def acquire_scene_visuals_waterfall(
         )
 
     if is_motion_preferred:
+        from autotube.utils.file_utils import file_sha256
+
+        seen_hashes: set = set()
         for idx, a in enumerate(scene_assets):
             if not a or not a.exists() or a.suffix.lower() not in {".mp4", ".mov", ".webm", ".mkv"}:
                 raise RuntimeError(
                     f"Visual Pipeline Fail-Closed: Scene {idx+1} received invalid or static asset: {a}. "
                     "Shorts requires 100% verified motion video footage for every scene."
                 )
+            f_hash = file_sha256(Path(a))
+            if f_hash and f_hash in seen_hashes:
+                raise RuntimeError(
+                    f"Visual Pipeline Fail-Closed: Duplicate video content detected across scenes: {[a.name for a in scene_assets if a is not None]}. "
+                    "Scene footage repetition is strictly disallowed."
+                )
+            if f_hash:
+                seen_hashes.add(f_hash)
         if len(set(scene_assets)) != len(scene_assets):
             raise RuntimeError(
                 f"Visual Pipeline Fail-Closed: Duplicate video clips detected across scenes: {[a.name for a in scene_assets if a is not None]}. "
@@ -857,6 +876,7 @@ def acquire_scene_visuals_waterfall(
         require_video=is_motion_preferred,
     )
     if unapproved_indices:
+        gate = VisualQualityGate(min_confidence=85, min_coverage=80)
         print_info(
             f"🛡️ [Social/YouTube Video Harvester] Recovering {len(unapproved_indices)} unapproved fallback scene(s) "
             "with authentic real video footage (AI stills disabled)..."
@@ -871,12 +891,14 @@ def acquire_scene_visuals_waterfall(
             for u_idx in unapproved_indices:
                 old_asset = scene_assets[u_idx]
                 try:
-                    old_asset.unlink(missing_ok=True)
+                    if old_asset is not None:
+                        Path(old_asset).unlink(missing_ok=True)
                 except Exception:
                     pass
+                scene_assets[u_idx] = None
 
                 u_scene = target_scenes[u_idx] if (target_scenes and u_idx < len(target_scenes)) else None
-                subj = getattr(u_scene, "visual_subject", None) or (fallback_queries[u_idx] if u_idx < len(fallback_queries) else getattr(script, "topic", "scene"))
+                subj = _scene_value(u_scene, "visual_subject", None) or (fallback_queries[u_idx] if u_idx < len(fallback_queries) else getattr(script, "topic", "scene"))
                 yt_out = output_dir / f"{slug}_yt_healed_scene_{u_idx+1:02d}.mp4"
 
                 clip = None
@@ -893,14 +915,33 @@ def acquire_scene_visuals_waterfall(
                         character_hint=char_hint,
                     )
                     if clip and clip.exists() and clip.stat().st_size > 20000 and clip not in used_paths:
-                        break
+                        from autotube.utils.file_utils import has_duplicate_file_content
+                        if not has_duplicate_file_content(clip, used_paths):
+                            break
+                        clip = None
 
                 if clip and clip.exists():
-                    scene_assets[u_idx] = clip
-                    used_paths.add(clip)
-                    if 'slot_assets' in locals() and u_idx < len(slot_assets):
-                        slot_assets[u_idx] = clip
-                    print_success(f"🎬 Scene {u_idx+1} successfully secured authentic YouTube/Social footage: {clip.name}!")
+                    sc_txt = _scene_value(u_scene, "narration", "") if u_scene is not None else ""
+                    sc_kw = _scene_value(u_scene, "search_keywords", None) if u_scene is not None else None
+                    sc_subj = (
+                        _scene_value(u_scene, "visual_subject", "")
+                        or (sc_kw[0] if sc_kw else "")
+                        or str(subj or "")
+                    )
+                    sc_desc = _scene_value(u_scene, "visual_description", sc_txt) if u_scene is not None else sc_txt
+                    yt_qa = gate.verify(clip, sc_txt or sc_subj or title, {"subject": sc_subj, "description": sc_desc})
+                    if yt_qa.get("accepted") or yt_qa.get("mode") == "frame_qa_transient_error":
+                        scene_assets[u_idx] = clip
+                        used_paths.add(clip)
+                        if 'slot_assets' in locals() and u_idx < len(slot_assets):
+                            slot_assets[u_idx] = clip
+                        print_success(f"🎬 Scene {u_idx+1} successfully secured verified YouTube/Social footage: {clip.name}!")
+                    else:
+                        print_warning(f"   ⚠️ Discarding mismatched YouTube clip for Scene {u_idx+1}: {clip.name} ({yt_qa.get('reason')})")
+                        try:
+                            clip.unlink(missing_ok=True)
+                        except Exception:
+                            pass
         except Exception as heal_err:
             print_warning(f"YouTube scene recovery notice: {heal_err}")
 
@@ -920,7 +961,7 @@ def acquire_scene_visuals_waterfall(
                 continue
 
         if healed_failed_indices:
-            print_warning(f"⚠️ Falling back to verified stock footage for healed scene(s): {[i+1 for i in healed_failed_indices]}")
+            print_warning(f"⚠️ Verifying cached stock candidates against script for scene(s): {[i+1 for i in healed_failed_indices]}")
             local_stock = (
                 list((PROJECT_ROOT / "assets" / "stock_cache").glob("*.mp4"))
                 + list((PROJECT_ROOT / "assets" / "pexels_videos").glob("*.mp4"))
@@ -931,13 +972,75 @@ def acquire_scene_visuals_waterfall(
             used_stock_names = {a.name for a in scene_assets if a is not None}
             unused_stock = [p for p in valid_stock if p.name not in used_stock_names]
             for h_idx in healed_failed_indices:
-                if unused_stock:
-                    fb_asset = unused_stock.pop(0)
-                    scene_assets[h_idx] = fb_asset
-                    used_stock_names.add(fb_asset.name)
-                    print_info(f"   🛡️ Rescued scene {h_idx+1} with unique verified stock: {fb_asset.name}")
+                sc = scenes[h_idx] if h_idx < len(scenes) else None
+                h_txt = getattr(sc, "narration", "") if sc is not None else ""
+                h_subj = getattr(sc, "visual_subject", "") if sc is not None else ""
+                h_desc = getattr(sc, "visual_description", h_txt) if sc is not None else h_txt
+                matched_fb = None
+                # Score / match candidate filenames first, and ALWAYS require VisualQualityGate verification!
+                subj_tokens = [tok for tok in re.findall(r"[a-zA-Z]{3,}", f"{h_subj} {title}".lower())]
+                ranked_stock = sorted(
+                    unused_stock,
+                    key=lambda p: sum(1 for t in subj_tokens if t in p.name.lower()),
+                    reverse=True,
+                )
+                for cand_stock in ranked_stock[:8]:
+                    st_qa = gate.verify(cand_stock, h_txt or h_subj or title, {"subject": h_subj, "description": h_desc})
+                    if st_qa.get("accepted"):
+                        matched_fb = cand_stock
+                        break
+                if matched_fb is not None:
+                    unused_stock.remove(matched_fb)
+                    scene_assets[h_idx] = matched_fb
+                    used_stock_names.add(matched_fb.name)
+                    print_info(f"   🛡️ Rescued scene {h_idx+1} with QA-verified stock: {matched_fb.name}")
                 else:
-                    still_failed.append(h_idx)
+                    # Last-resort QA-gated motion recovery from stock photo / AI still when video stock & YouTube failed
+                    rescued_motion = None
+                    try:
+                        from autotube.media.hindi_visual_extractor import extract_english_visual_queries, is_hindi_text
+                        ai_vis = VisualGenerator()
+                        target_w = 1080 if is_portrait else 1920
+                        target_h = 1920 if is_portrait else 1080
+                        q_subj = str(h_subj or "").strip()
+                        if not q_subj or is_hindi_text(q_subj):
+                            ext = extract_english_visual_queries(h_txt or title, topic=title, scene_idx=h_idx)
+                            q_subj = str(ext.get("subject") or "documentary nature")
+                        safe_prompt = f"{q_subj}, {str(h_desc or '')[:120]}, photorealistic documentary frame, no people, no humans, no text, no watermark"
+                        img_cand_path = output_dir / f"{slug}_wf_recovery_sc_{h_idx+1:02d}.jpg"
+                        gen_img = ai_vis.generate_image(
+                            prompt=safe_prompt,
+                            output_path=img_cand_path,
+                            width=target_w,
+                            height=target_h,
+                            style="realistic",
+                            allow_fallback=False,
+                            allow_photo_fallback=True,
+                        )
+                        if gen_img and Path(gen_img).exists() and Path(gen_img).stat().st_size > 10000:
+                            img_qa = gate.verify(Path(gen_img), h_txt or q_subj or title, {"subject": q_subj, "description": h_desc})
+                            if img_qa.get("accepted") or img_qa.get("mode") == "frame_qa_transient_error":
+                                mot_clip = _image_to_motion_clip(
+                                    image_path=Path(gen_img),
+                                    output_path=output_dir / f"{slug}_wf_motion_healed_{h_idx+1:02d}.mp4",
+                                    duration=5.0,
+                                    width=target_w,
+                                    height=target_h,
+                                    motion_type=h_idx,
+                                )
+                                if mot_clip and Path(mot_clip).exists() and Path(mot_clip).stat().st_size > 20000:
+                                    rescued_motion = Path(mot_clip)
+                            else:
+                                Path(gen_img).unlink(missing_ok=True)
+                    except Exception as wf_rec_err:
+                        print_warning(f"Waterfall motion recovery notice for scene {h_idx+1}: {wf_rec_err}")
+
+                    if rescued_motion is not None:
+                        scene_assets[h_idx] = rescued_motion
+                        used_stock_names.add(rescued_motion.name)
+                        print_success(f"   🎬 Rescued scene {h_idx+1} with QA-verified motion clip: {rescued_motion.name}")
+                    else:
+                        still_failed.append(h_idx)
             if still_failed:
                 raise RuntimeError(
                     f"Visual Pipeline Fail-Closed: Scene(s) {[i+1 for i in still_failed]} failed strict visual verification. "

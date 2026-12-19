@@ -106,7 +106,7 @@ STRICT RULES:
    - English: "WHAT HAPPENS AFTER DEATH?", "THE FORBIDDEN ANCIENT SECRET!", "99% WILL NEVER KNOW THIS!", "WHY SCIENTISTS ARE TERRIFIED!"
 6. Output ONLY the hook text. No quotes, no markdown, no explanation."""
 
-                for model_candidate in ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite-preview", "gemini-3-flash-preview"]:
+                for model_candidate in ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite-preview", "gemini-3-flash-preview", "gemma-4-26b-a4b-it"]:
                     try:
                         resp = client.models.generate_content(
                             model=model_candidate,
@@ -135,16 +135,29 @@ STRICT RULES:
                 return "महादेव का सबसे गुप्त रहस्य!"
             elif any(k in title_clean for k in ["हनुमान", "बजरंग", "रामायण"]):
                 return "हनुमान जी का अमर रहस्य!"
-            elif any(k in title_clean for k in ["मंदिर", "रहस्यमय"]):
-                return "इस प्राचीन मंदिर का सच क्या है?"
-            elif any(k in title_clean for k in ["एलियन", "alien", "ufo", "अंतरिक्ष"]):
-                return "क्या अंतरिक्ष में कोई और भी है?"
+            elif any(k in title_clean for k in ["झूठ", "एफबीआई", "मांसपेश", "चेहर", "मनोविज्ञान", "साइकोलॉजी", "पलक", "दिमाग"]):
+                return "झूठ पकड़ने का मनोविज्ञान!" if any(k in title_clean for k in ["झूठ", "एफबीआई", "मांसपेश"]) else "दिमाग का चौंकाने वाला खेल!"
+            elif any(k in title_clean for k in ["समुद्र", "महासागर", "मारियाना", "पॉइंट नीमो", "सागर"]):
+                return "समुद्र के पाताल का रहस्य!"
+            elif any(k in title_clean for k in ["बाज़", "जेलीफ़िश", "झींगा", "हनी बैजर", "शार्क", "जानवर", "जीव"]):
+                return "प्रकृति की सबसे अनोखी शक्ति!"
+            elif any(k in title_clean for k in ["एआई", "कृत्रिम बुद्धिमत्ता", "क्वांटम", "टाइम", "रोबोट"]):
+                return "विज्ञान को हिला देने वाली खोज!"
+            elif any(k in title_clean for k in ["मंदिर", "रहस्यमय", "पिरामिड"]):
+                return "इस प्राचीन निर्माण का सच क्या?"
+            elif any(k in title_clean for k in ["एलियन", "alien", "ufo", "अंतरिक्ष", "ब्लैक होल", "ब्रह्मांड"]):
+                return "अंतरिक्ष का सबसे बड़ा रहस्य!"
             elif any(k in title_clean for k in ["वैज्ञानिक", "साइंस", "खोज"]):
                 return "वैज्ञानिक भी देखकर काँप उठे!"
             elif any(k in title_clean for k in ["सच", "झूठ", "रहस्य"]):
                 return "यह कड़वा सच छुपाया गया था!"
             else:
-                words = [w for w in title_clean.split() if len(w) > 2 and w not in ("और", "का", "की", "के", "में", "से", "पर", "है", "था", "ने")]
+                hi_stop = {
+                    "और", "का", "की", "के", "में", "से", "पर", "है", "हैं", "था", "थी", "थे", "ने",
+                    "जब", "कोई", "आपसे", "बोल", "रहा", "होता", "होती", "उसकी", "उसके", "होने", "वाला",
+                    "वह", "यह", "क्या", "क्यों", "कैसे", "जो", "कभी", "नहीं", "बचता", "तो",
+                }
+                words = [w for w in title_clean.split() if len(w) > 2 and w not in hi_stop]
                 if len(words) >= 3:
                     return f"{' '.join(words[:4])} का सच!"
                 return "यह सच जानकर हैरान रह जाओगे!"

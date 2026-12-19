@@ -85,10 +85,13 @@ class NewsCardGenerator:
         highlight = content.get("card_highlight_text", "")
         speaker = content.get("card_speaker", "")
 
-        # Format line2 with yellow highlight span if requested
+        # Format line2 with yellow highlight span if requested (HTML-escape surrounding text cleanly)
         if highlight and highlight in line2:
-            formatted_line2 = line2.replace(
-                highlight, f'<span class="highlight-yellow">{html.escape(highlight)}</span>'
+            pre, post = line2.split(highlight, 1)
+            formatted_line2 = (
+                f"{html.escape(pre)}"
+                f'<span class="highlight-yellow">{html.escape(highlight)}</span>'
+                f"{html.escape(post)}"
             )
         else:
             formatted_line2 = f'<span class="highlight-yellow">{html.escape(line2)}</span>'
@@ -127,7 +130,7 @@ class NewsCardGenerator:
     width: 1080px;
     height: 1080px;
     object-fit: cover;
-    object-position: center 15%;
+    object-position: center top;
   }}
   
   .top-vignette {{
@@ -155,15 +158,15 @@ class NewsCardGenerator:
   
   .badge-container {{
     position: absolute;
-    top: 48px;
-    left: 48px;
+    top: 28px;
+    left: 36px;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     background: rgba(14, 18, 26, 0.88);
     border: 1.5px solid rgba(118, 185, 0, 0.8);
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6), 0 0 15px rgba(118, 185, 0, 0.25);
-    padding: 10px 24px;
+    padding: 8px 20px;
     border-radius: 30px;
   }}
   
@@ -413,6 +416,36 @@ class NewsCardGenerator:
             ov_draw.line([(0, y), (card_w, y)], fill=(7, 10, 15, min(252, alpha)))
 
         card = Image.alpha_composite(card, overlay)
+        draw = ImageDraw.Draw(card)
+        font_candidates = [
+            r"C:\Windows\Fonts\NirmalaB.ttf",
+            r"C:\Windows\Fonts\Nirmala.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        ]
+        f_path = next((p for p in font_candidates if os.path.exists(p)), None)
+        if f_path:
+            try:
+                font_cat = ImageFont.truetype(f_path, 24)
+                font_hl = ImageFont.truetype(f_path, 46)
+                font_sp = ImageFont.truetype(f_path, 28)
+                cat_txt = str(content.get("card_category", "TRENDING NEWS")).upper()
+                l1 = str(content.get("card_headline_line1", "")).strip()
+                l2 = str(content.get("card_headline_line2", "")).strip()
+                sp = str(content.get("card_speaker", "")).strip()
+                draw.rounded_rectangle([(48, 48), (520, 102)], radius=24, fill=(14, 18, 26, 220), outline=(118, 185, 0, 220), width=2)
+                draw.text((70, 62), f"{cat_txt} | COSMOCHRONICLE", fill=(255, 255, 255), font=font_cat)
+                y_cursor = 760
+                if l1:
+                    draw.text((54, y_cursor), l1, fill=(255, 255, 255), font=font_hl)
+                    y_cursor += 64
+                if l2:
+                    draw.text((54, y_cursor), l2, fill=(255, 214, 0), font=font_hl)
+                    y_cursor += 64
+                if sp:
+                    draw.text((54, y_cursor + 8), sp, fill=(226, 232, 240), font=font_sp)
+            except Exception:
+                pass
         final_im = card.convert("RGB")
         final_im.save(output_path, "JPEG", quality=95)
         return output_path

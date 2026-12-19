@@ -78,6 +78,13 @@ NICHE_KEYWORD_MAPPINGS = {
     "daily_mirror": "daily_mirror",
     "daily theme": "daily_mirror",
     "daily_theme": "daily_mirror",
+    "dark mindset": "dark_mindset",
+    "dark_mindset": "dark_mindset",
+    "monologue": "dark_mindset",
+    "stoic": "dark_mindset",
+    "self respect": "dark_mindset",
+    "joker": "dark_mindset",
+    "dark_psychology": "dark_psychology",
 }
 
 GITA_MOTIVATION_FALLBACK_FOCUS = (
@@ -104,6 +111,29 @@ VIRAL_NICHES = {
     "animal_secrets": "Mind-blowing animal secrets, insane biological superpowers, animal speed & flight comparisons (Peregrine falcon 390 km/h dive vs cheetah, bite forces of apex predators), immortal jellyfish, pistol shrimp thermal shockwave, honey badger venom immunity, bizarre deep sea creatures, electric eel shock voltage",
     "ancient_engineering": "Impossible Ancient Engineering & Megaliths: Kailasa Temple Ellora monolithic rock carving from top down, Great Pyramids Giza acoustic & thermal anomalies, Göbekli Tepe 12,000-year megaliths, Antikythera Mechanism 2,000-year analog computer, Puma Punku precision stones, submerged Dwarka megaliths, Machu Picchu earthquake-proof masonry",
     "quantum_matrix": "Quantum Paradoxes & Simulation Reality: The Quantum Zeno effect freezing atoms under observation, Time dilation traps where your head ages faster than your feet, Boltzmann brain paradox, vacuum decay cosmic bubble, double slit experiment observer effect, simulation hypothesis physical proofs",
+    "dark_mindset": "Dark Mindset, Stoic Character, Silent Power, Outgrowing People & Self-Respect Monologues (Joker / Noir Cinema vibe)",
+    "dark_psychology": "Dark Psychology Tactics, Reading Micro-Signals, Boundaries, Frame Control & Social Respect Rules",
+}
+
+# 2-Lane Dark Mindset 7-Day Non-Repeating Calendar for @cosmochro
+DAY_WISE_DARK_MINDSET_EN = {
+    0: {"niche": "dark_mindset", "name": "Silent Discipline & Hard Work", "description": "Dark Mindset monologue about building in total silence, ignoring applause, and outworking doubt"},
+    1: {"niche": "dark_mindset", "name": "Outgrowing Fake Loyalty", "description": "Dark Mindset monologue about why people resent growth and walking away from fake friends"},
+    2: {"niche": "dark_mindset", "name": "Pain Turns Into Cold Focus", "description": "Dark Mindset monologue about converting betrayal and hardship into unshakeable emotional calm"},
+    3: {"niche": "dark_mindset", "name": "Never Explain Yourself", "description": "Stoic Dark Mindset monologue about silence being the loudest response to disrespect"},
+    4: {"niche": "dark_mindset", "name": "Loneliness Is A Filter", "description": "Dark Mindset monologue about why high standards isolate you from shallow crowds"},
+    5: {"niche": "dark_mindset", "name": "Stoic Strength Under Pressure", "description": "Joker/Noir monologue about mastering anger, composure, and staying calm in chaos"},
+    6: {"niche": "dark_mindset", "name": "Reset & Zero Excuses", "description": "Dark Mindset monologue about dropping validation, cutting dead weight, and owning your fate"},
+}
+
+DAY_WISE_DARK_PSYCHOLOGY_EN = {
+    0: {"niche": "dark_psychology", "name": "The 3-Second Power Pause", "description": "Dark Psychology rule on pausing 3 seconds before replying to seize control of any conversation"},
+    1: {"niche": "dark_psychology", "name": "Spotting Fake Respect", "description": "Dark Psychology breakdown of micro-signals that expose hidden envy and fake politeness"},
+    2: {"niche": "dark_psychology", "name": "Mirroring & Frame Control", "description": "Dark Psychology tactic for winning tense arguments calmly without raising your voice"},
+    3: {"niche": "dark_psychology", "name": "The Scarcity Effect", "description": "Dark Psychology explanation of why constant availability destroys respect and leverage"},
+    4: {"niche": "dark_psychology", "name": "Reverse Psychology In Conflict", "description": "Dark Psychology defense against provocation by refusing to give an emotional reaction"},
+    5: {"niche": "dark_psychology", "name": "Vocal & Eye Dominance", "description": "Dark Psychology guide to commanding presence with calm eye contact and slower speech"},
+    6: {"niche": "dark_psychology", "name": "Guilt-Tripping Defense", "description": "Dark Psychology rule on shutting down emotional manipulation with one calm sentence"},
 }
 
 # 7-Day Content Schedule Tailored specifically for English (USA / Global Audience)
@@ -194,19 +224,76 @@ DAY_WISE_NICHES_HI = {
         "niche": "mystery",
         "name": "दुनिया के अनसुलझे रहस्य (Unsolved World Enigmas & Strange Phenomena)",
         "bgm": "history",
-        "description": "Shocking global unsolved mysteries in Hindi: Bermuda Triangle vanishings, mysterious sound of Taos Hum, bizarre dancing plague of 1518, mysterious Green children of Woolpit, cursed objects and unexplained archaeological discoveries",
+        "description": "Shocking global unsolved mysteries in Hindi: Bermuda Triangle electromagnetic anomalies, mysterious Taos Hum sound, 1518 dancing plague, Green Children of Woolpit, Ball Lightning physics, Hessdalen atmospheric lights, Tanganyika laughter epidemic, Ghost ship Mary Celeste",
     },
+}
+
+# Evening Hindi Slot (slot_4) shifts the weekly rotation so Lunch (slot_2) and Prime Time (slot_4)
+# NEVER duplicate the same niche or repeat historical topics on the same day.
+DAY_WISE_NICHES_HI_SLOT4 = {
+    0: DAY_WISE_NICHES_HI[2],  # Mon Evening -> Dark Psychology (while Mon Lunch -> Space)
+    1: {
+        "niche": "ai_future",
+        "name": "AI, रोबोटिक्स व भविष्य का विज्ञान (AI & Future Science Anomalies)",
+        "bgm": "space",
+        "description": "Shocking AI, neural tech, robotics & future science in Hindi: Dead Internet Theory, AI creating secret languages, Quantum computing cryptography, Neuralink brain-computer interfaces, DNA data storage, neuromorphic chips",
+    },  # Tue Evening -> AI & Future (while Tue Lunch -> Ancient Engineering, limiting monuments to 1 slot/week)
+    2: DAY_WISE_NICHES_HI[5],  # Wed Evening -> Animal Superpowers (while Wed Lunch -> Dark Psychology)
+    3: {
+        "niche": "science",
+        "name": "अद्भुत विज्ञान व भौतिकी के चमत्कार (Shocking Physics & Natural Science)",
+        "bgm": "auto",
+        "description": "Mind-bending physics, biology & earth science in Hindi: Mpemba hot water freezing paradox, Sonoluminescence star-in-a-jar, Superfluid helium climbing walls, Prince Rupert drop unbreakable glass, Earth's inner core rotation",
+    },  # Thu Evening -> Science & Physics (while Thu Lunch -> Deep Ocean)
+    4: {
+        "niche": "conspiracy",
+        "name": "डीक्लासिफाइड फाइलें व गुप्त रहस्य (Declassified Files & Global Enigmas)",
+        "bgm": "history",
+        "description": "Declassified CIA/FBI documents & scientific enigmas in Hindi: Project Stargate remote viewing, Svalbard Global Seed Vault, Wow Signal 1977, Project Azorian deep-sea recovery, Area 51 & MKUltra declassified archives",
+    },  # Fri Evening -> Declassified Files (while Fri Lunch -> Quantum Paradoxes)
+    5: DAY_WISE_NICHES_HI[0],  # Sat Evening -> Deep Space (while Sat Lunch -> Animal Superpowers)
+    6: {
+        "niche": "glitch_matrix",
+        "name": "टाइम स्लिप व सिमुलेशन बग्स (Glitch in the Matrix & Time Slips)",
+        "bgm": "space",
+        "description": "Time slips, cognitive glitches & simulation anomalies in Hindi: The Man from Taured 1954, Pan Am Flight 914 mystery, Mandela Effect mass false memories, Deja Vu neuroscience glitches, Semantic satiation phenomenon",
+    },  # Sun Evening -> Matrix & Time Slips (while Sun Lunch -> Global Mystery)
 }
 
 DAY_WISE_NICHES = DAY_WISE_NICHES_EN
 
-def get_day_wise_niche(weekday=None, language: str = "en") -> dict:
+DAILY_ROTATION_TRIGGERS = (
+    "daily_mirror", "daily_theme", "day_wise", "day-wise", "daily_schedule",
+    "auto_day", "daily", "daily rotating", "rotating", "rotation", "rotate",
+    "dynamic", "theme of the day", "har din alag", "alag topic", "daily rotate",
+)
+
+
+def is_day_wise_niche(raw_niche: Optional[str]) -> bool:
+    """Return True when a slot's niche requests automatic day-wise theme rotation."""
+    raw_lower = str(raw_niche or "").lower().strip()
+    if not raw_lower:
+        return True
+    return any(trig in raw_lower for trig in DAILY_ROTATION_TRIGGERS)
+
+
+def get_ist_now():
+    """Return current datetime in IST (UTC+05:30) so day-wise rotation matches India schedule across servers."""
     import datetime
+    tz_ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+    return datetime.datetime.now(tz_ist)
+
+
+def get_day_wise_niche(weekday=None, language: str = "en", slot_id: Optional[str] = None) -> dict:
     if weekday is None:
-        weekday = datetime.datetime.now().weekday()
+        weekday = get_ist_now().weekday()
     is_hindi = str(language or "").lower().startswith("hi")
-    schedule = DAY_WISE_NICHES_HI if is_hindi else DAY_WISE_NICHES_EN
-    return schedule.get(weekday % 7, schedule[0])
+    if is_hindi:
+        sid = str(slot_id or "").strip().lower()
+        if sid == "slot_4":
+            return DAY_WISE_NICHES_HI_SLOT4.get(weekday % 7, DAY_WISE_NICHES_HI_SLOT4[0])
+        return DAY_WISE_NICHES_HI.get(weekday % 7, DAY_WISE_NICHES_HI[0])
+    return DAY_WISE_NICHES_EN.get(weekday % 7, DAY_WISE_NICHES_EN[0])
 
 # Bilingual stop words for accurate semantic normalization
 STOPWORDS: Set[str] = {
@@ -226,13 +313,13 @@ STOPWORDS: Set[str] = {
 
 # Canonical cross-language entities to detect same stories told in English vs Hindi
 CANONICAL_ENTITIES = [
-    # Bharat Vigyan / Temples
-    {"kailasa", "ellora", "कैलास", "कैलासा", "एलोरा"},
-    {"padmanabhaswamy", "vault b", "पद्मनाभस्वामी", "वॉल्ट बी", "तिजोरी"},
-    {"iron pillar", "delhi pillar", "लौह स्तंभ", "कुतुब मीनार स्तंभ"},
+    # Bharat Vigyan / Temples / Ancient Wonders
+    {"kailasa", "ellora", "कैलास", "कैलासा", "कैलाश", "एलोरा"},
+    {"padmanabhaswamy", "vault b", "पद्मनाभस्वामी", "वॉल्ट बी", "तिजोरी", "सातवां तहखाना"},
+    {"iron pillar", "delhi pillar", "लौह स्तंभ", "लोहे के खंभे", "लोहे का स्तंभ", "कुतुब मीनार स्तंभ"},
     {"ram setu", "adam bridge", "राम सेतु", "नल नील"},
-    {"lepakshi", "hanging pillar", "लेपाक्षी", "झूलता खंभा"},
-    {"brihadeeswarar", "thanjavur", "बृहदेश्वर", "तंजावुर"},
+    {"lepakshi", "hanging pillar", "लेपाक्षी", "झूलता खंभा", "झूलता हुआ खंभा"},
+    {"brihadeeswarar", "thanjavur", "बृहदेश्वर", "वृहदेश्वर", "तंजावुर", "तंजौर"},
     {"dwarka", "submerged city", "द्वारका", "समुद्र में डूबी द्वारका"},
     {"konark", "sun temple", "कोणार्क", "सूर्य मंदिर"},
     {"vimana", "vymaanika", "विमान", "प्राचीन विमान"},
@@ -241,13 +328,20 @@ CANONICAL_ENTITIES = [
     {"ajanta", "अजंता"},
     {"varahamihira", "वराहमिहिर"},
     {"sushruta", "सुश्रुत"},
+    {"wootz", "damascus steel", "वूट्ज", "दमिश्क"},
+    {"gobekli tepe", "गोबेक्लि", "गोबेकली"},
+    {"derinkuyu", "cappadocia", "डेरिंकुयु", "कप्पाडोसिया"},
+    {"yonaguni", "योनागुनी"},
+    {"giza", "गीज़ा"},
+    {"baghdad battery", "बगदाद बैटरी"},
+    {"self-cooling bricks", "self cooling bricks", "सेल्फ-कूलिंग ईंटें"},
 
     # Space & Cosmic Mysteries
     {"great attractor", "ग्रेट अट्रैक्टर"},
     {"mariana trench", "mariana", "मारियाना ट्रेंच", "मारियाना"},
     {"bermuda triangle", "bermuda", "बरमूडा ट्रायंगल", "बरमूडा"},
     {"voynich", "वॉयनिच", "वोयनिच"},
-    {"antarctica", "piri reis", "अंटार्कटिका", "पिरी रीस"},
+    {"antarctica", "piri reis", "lake vostok", "अंटार्कटिका", "पिरी रीस", "वोस्तोक"},
     {"sphinx", "स्फिंक्स"},
     {"taured", "man from taured", "टॉरेड", "टौरेड"},
     {"flight 914", "pan american 914", "फ्लाइट 914"},
@@ -255,10 +349,38 @@ CANONICAL_ENTITIES = [
     {"roswell", "airl", "matilda", "रोसवेल", "एयरल", "मटिल्डा"},
     {"boltzmann brain", "बोल्ट्ज़मैन"},
     {"quantum eraser", "क्वांटम इरेज़र"},
-    {"immortal jellyfish", "turritopsis", "अमर जेलीफिश"},
+    {"quantum zeno", "ज़ेनो इफ़ेक्ट", "जेनो इफेक्ट"},
+    {"vacuum decay", "false vacuum", "वैक्यूम डिके"},
+    {"double slit", "डबल स्लिट"},
+    {"bootes void", "बोएटेस वॉयड", "अंतरिक्ष का वह भयानक गड्ढा"},
+    {"boomerang nebula", "बोमरैंग नेबुला"},
+    {"55 cancri", "diamond planet", "55 कैनक्री", "डायमंड प्लैनेट"},
+    {"earth lost gravity", "lost gravity for 5", "ग्रेविटी 5 सेकंड", "गुरुत्वाकर्षण 5 सेकंड"},
+    {"head ages faster", "age faster than your feet", "सिर की उम्र आपके पैरों से"},
+    {"philadelphia experiment", "philadelphia naval experiment", "फिलाडेल्फिया"},
+    {"immortal jellyfish", "turritopsis", "अमर जेलीफिश", "अमर जेलीफ़िश"},
     {"alexandria", "lost library", "सिकंदरिया", "अलेक्जेंड्रिया"},
     {"antikythera", "एंटीकाइथेरा", "प्राचीन कंप्यूटर"},
     {"dyatlov", "द्यातलोव"},
+    {"dead internet", "डेड इंटरनेट"},
+    {"mandela effect", "मंडेला इफ़ेक्ट"},
+    {"point nemo", "पॉइंट नीमो"},
+    {"brine pool", "खारे पानी की झीलें"},
+    {"pistol shrimp", "पिस्तौल झींगा"},
+    {"mantis shrimp", "मैंटिस श्रिम्प", "मैंटिस झींगा"},
+    {"peregrine falcon", "पेरेग्रीन बाज़"},
+    {"honey badger", "हनी बैजर"},
+    {"tardigrade", "water bear", "टार्डिग्रेड"},
+    {"axolotl", "एक्सोलोटल"},
+    {"electric eel", "इलेक्ट्रिक ईल"},
+    {"mimic octopus", "मिमिक ऑक्टोपस"},
+    {"project stargate", "प्रोजेक्ट स्टारगेट"},
+    {"svalbard", "seed vault", "स्वालबार्ड"},
+    {"denver airport", "डेनवर एयरपोर्ट"},
+    {"mpemba", "मपेम्बा"},
+    {"bose-einstein", "bose einstein", "बोसे-आइंस्टीन"},
+    {"tunguska", "तुंगुस्का"},
+    {"greek fire", "ग्रीक फायर"},
 ]
 
 # Rich, multi-faceted fallback pools (18 diverse topics per niche)
@@ -578,6 +700,26 @@ NICHE_FALLBACKS = {
         "The Secret Under-Sphinx Chamber Blocked By Water And Classified Egyptian Permits",
         "The Mohenjo-Daro Vitrified Ruins And Ancient Radioactive Anomalies",
     ],
+    "dark_mindset": [
+        "They Only Miss You When You Stop Reacting",
+        "A Man Who Controls His Anger Controls The Whole Room",
+        "Why Real Power Never Needs An Announcement",
+        "Never Explain Your Growth To People Committed To Misunderstanding You",
+        "Silence Hits Harder Than Any Argument",
+        "When Character Is Compromised Everything Else Collapses",
+        "Why Wearing A Smile Confuses People Trying To Break You",
+        "Walk Away Quietly When Respect Is No Longer On The Table",
+    ],
+    "dark_psychology": [
+        "Why Answering Too Fast Quietly Destroys Your Respect",
+        "The 3-Second Pause That Forces People To Reveal Their Real Intentions",
+        "How People Subtly Test Your Boundaries Without Saying A Word",
+        "Why Constant Availability Makes Even Loyal People Take You For Granted",
+        "The Calm Psychological Trick That Disarms Any Provocation Instantly",
+        "3 Micro-Signals That Expose Fake Respect Behind A Smile",
+        "How To Shut Down Guilt-Tripping With One Calm Sentence",
+        "The Quiet Room Rule: Why Slower Speech Commands Instant Authority",
+    ],
     "quantum_matrix": [
         "The Quantum Zeno Effect: Why An Atom Literally Freezes In Time When You Watch It",
         "The Time Dilation Trap: Why Your Head Is Technically Older Than Your Own Feet",
@@ -611,14 +753,22 @@ NICHE_FALLBACKS_HI = {
         "गुजरात के तट पर डूबी 9000 साल पुरानी द्वारका नगरी का पुरातात्विक रहस्य!",
         "तुर्की की 18 मंजिला भूमिगत नगरी डेरिंकुयु: जमीन के नीचे 20,000 लोगों का शहर!",
         "गीज़ा के पिरामिडों के भीतर का थर्मल एनोमली: वैज्ञानिक आज भी हैरान क्यों हैं?",
+        "गोबेक्लि तेपे: 12000 साल पुराना पत्थर का मंदिर जिसने मानव इतिहास की समयरेखा बदल दी!",
+        "बगदाद की 2000 साल पुरानी बैटरी: क्या प्राचीन सभ्यता बिजली बनाना जानती थी?",
+        "पाटन की रानी की वाव: बिना मोटर के जमीन के नीचे 7 मंजिला जल इंजीनियरिंग का चमत्कार!",
+        "जापान के समुद्र के नीचे डूबा योनागुनी स्मारक: सीढ़ीनुमा रहस्यमयी चट्टानों की सचाई!",
     ],
     "bharat_vigyan": [
-        "एलोरा का कैलाश मंदिर: 1200 साल पुरानी वास्तुकला जो आज भी आधुनिक विज्ञान को चुनौती देती है!",
+        "धोलावीरा की 5000 साल पुरानी जल संचयन प्रणाली: रेगिस्तान में सूखे को मात देने वाली इंजीनियरिंग!",
         "पद्मनाभस्वामी मंदिर का सातवां तहखाना: जिसे प्राचीन नाग बंधम मंत्र से सील किया गया है!",
         "राम सेतु के तैरते पत्थरों का भूवैज्ञानिक और ध्वनि तरंग विज्ञान!",
         "प्राचीन भारत का वूट्ज स्टील: जिससे दमिश्क की अटूट तलवारें बनाई जाती थीं!",
         "सुश्रुत संहिता: 2600 साल पहले भारत में की गई पहली प्लास्टिक सर्जरी का इतिहास!",
         "वराहमिहिर और आर्यभट्ट का खगोल विज्ञान: गुरुत्वाकर्षण और ग्रहों की सटीक गणना!",
+        "चोल साम्राज्य का कल्लनई बांध: 2000 साल पुराना ग्रैंड एनीकट जो आज भी काम कर रहा है!",
+        "हम्पी के विट्ठल मंदिर के संगीतमय स्तंभ: पत्थर के खंभों से 7 सुर कैसे निकलते हैं?",
+        "कोणार्क सूर्य मंदिर के पत्थर के पहिए जो आज भी एक सेकंड की सटीक धूपघड़ी की तरह समय बताते हैं!",
+        "मोढ़ेरा और जंतर मंतर के खगोलीय यंत्र: बिना टेलीस्कोप के सूर्य और तारों की सटीक माप!",
     ],
     "animal_secrets": [
         "अमर जेलीफ़िश: जो कभी बूढ़ी नहीं होती और अपनी उम्र को उल्टा घुमा लेती है!",
@@ -629,6 +779,10 @@ NICHE_FALLBACKS_HI = {
         "टार्डिग्रेड: जो अंतरिक्ष के शून्य और जानलेवा रेडिएशन में भी 30 साल जिंदा रह सकता है!",
         "इलेक्ट्रिक ईल का 860 वोल्ट करंट: जो मगरमच्छ को भी एक झटके में बेहोश कर दे!",
         "मिमिक ऑक्टोपस: जो पलक झपकते ही 15 अलग-अलग समुद्री शिकारियों का रूप बदल लेता है!",
+        "मैंटिस झींगा का प्रहार: जिसके मुक्के की रफ्तार पानी को उबालकर रोशनी पैदा कर देती है!",
+        "लायरबर्ड: जंगल का वह पक्षी जो चेनसॉ और कैमरे की हूबहू नकल कर लेता है!",
+        "बॉम्बार्डियर बीटल: जो अपने पेट के भीतर 100 डिग्री सेल्सियस का रासायनिक विस्फोट करता है!",
+        "ग्रीनलैंड शार्क: जो 400 साल से अधिक समय तक जिंदा रहने वाला रीढ़धारी जीव है!",
     ],
     "space": [
         "अंतरिक्ष का वह भयानक गड्ढा: जहां लाखों प्रकाश वर्ष तक कोई तारा या गैलेक्सी मौजूद नहीं है!",
@@ -637,6 +791,12 @@ NICHE_FALLBACKS_HI = {
         "ग्रेट अट्रैक्टर: वह अदृश्य शक्ति जो हमारी पूरी आकाशगंगा को अपनी ओर खींच रही है!",
         "बोमरैंग नेबुला: ब्रह्मांड की वह जगह जो अंतरिक्ष के सामान्य तापमान से भी ज्यादा ठंडी है!",
         "ब्लैक होल का इवेंट होराइजन: जहां पहुंचकर समय हमेशा के लिए पूरी तरह थम जाता है!",
+        "मैग्नेटर तारे का चुंबकीय क्षेत्र: जो हजारों किलोमीटर दूर से भी इंसान के शरीर के अणु तोड़ सकता है!",
+        "एचडी 189733बी ग्रह: जहां हवा की रफ्तार से पिघले हुए कांच की तिरछी बारिश होती है!",
+        "ओउमुआमुआ पिंड: सौरमंडल में बाहर से आने वाला वह रहस्यमयी पहला मेहमान कौन था?",
+        "वॉयजर 1 गोल्डन रिकॉर्ड: अंतरिक्ष के सन्नाटे में 24 अरब किलोमीटर दूर यात्रा करता मानवता का संदेश!",
+        "फाल्स वैक्यूम डिके: क्या ब्रह्मांड का एक छोटा सा कण पलक झपकते सब कुछ बदल सकता है?",
+        "जेडब्ल्यूएसटी की सबसे गहरी तस्वीर: बिग बैंग के कुछ ही करोड़ साल बाद की आकाशगंगाओं का सच!",
     ],
     "quantum_matrix": [
         "क्वांटम ज़ेनो इफ़ेक्ट: किसी कण को लगातार देखने पर उसका समय कैसे रुक जाता है?",
@@ -644,36 +804,123 @@ NICHE_FALLBACKS_HI = {
         "डबल स्लिट प्रयोग का रहस्य: क्या चेतना भौतिक पदार्थ के व्यवहार को बदल देती है?",
         "बोल्ट्ज़मैन ब्रेन का विरोधाभास: क्या यह पूरी दुनिया महज एक क्षणिक भ्रम है?",
         "समय की गति की सीमा: प्रकाश की गति इस ब्रह्मांड के प्रोसेसर की लिमिट क्यों मानी जाती है?",
+        "क्वांटम इरेज़र प्रयोग: क्या भविष्य का मापन भूतकाल के कणों का रास्ता बदल सकता है?",
+        "होलोग्राफिक यूनिवर्स सिद्धांत: क्या हमारा त्रि-आयामी ब्रह्मांड एक द्वि-आयामी सीमा पर उभरा प्रक्षेपण है?",
+        "व्हीलर का विलंबित विकल्प प्रयोग: फोटॉन को कैसे पता चलता है कि आगे क्या रखा है?",
+        "कैसिमिर प्रभाव: क्या अंतरिक्ष के पूर्ण शून्य से भी ऊर्जा और बल उत्पन्न हो सकता है?",
+        "क्वांटम टनलिंग: बिना सूर्य की पूरी ऊर्जा के भी परमाणु नाभिक आपस में कैसे जुड़ते हैं?",
     ],
     "glitch_matrix": [
         "टॉरेड का वह अज्ञात यात्री: जो 1954 में एक ऐसे देश का पासपोर्ट लेकर आया जो धरती पर था ही नहीं!",
         "पैन अमेरिकन फ्लाइट 914: 1955 में उड़े विमान का 37 साल बाद कराकस में उतरने का सच!",
         "डेजा वू का न्यूरोलॉजिकल रहस्य: क्या हमारा मस्तिष्क पहले से जी चुकी घटना को याद करता है?",
         "मंडेला इफ़ेक्ट: जब करोड़ों लोगों को इतिहास की एक जैसी झूठी घटना याद रहने लगे!",
+        "सिमैंटिक सैटिएशन: किसी एक साधारण शब्द को बार-बार बोलने पर उसका अर्थ गायब क्यों हो जाता है?",
+        "मैक्स हेडरूम सिग्नल हाईजैक: 1987 में शिकागो टीवी प्रसारण के हैकिंग का अनसुलझा मामला!",
+        "द हम (Taos Hum): दुनिया के कई शहरों में सुनाई देने वाली वह रहस्यमयी कम आवृत्ति की गूंज!",
+        "फिलाडेल्फिया नौसैनिक प्रयोग: क्या 1943 में किसी युद्धपोत को सचमुच रडार से अदृश्य किया गया था?",
     ],
     "psychology": [
         "मानव मस्तिष्क का अजीबोगरीब खेल: इंसान कभी कोई नया रंग क्यों नहीं सोच सकता?",
         "डार्क साइकोलॉजी और बॉडी लैंग्वेज: किसी के झूठ को 5 सेकंड में पकड़ने का तरीका!",
         "सबकॉन्शियस माइंड की प्रोग्रामिंग: नींद में हमारा दिमाग क्या सीखता है?",
         "प्लेसबो इफ़ेक्ट की रहस्यमयी ताकत: जब खाली चीनी की गोली से बड़ी-बड़ी बीमारियां ठीक हो जाती हैं!",
+        "स्पॉटलाइट इफ़ेक्ट: हमें क्यों लगता है कि हर कोई हमें ही देख रहा है जबकि सच कुछ और है?",
+        "बैडर-माइनहॉफ घटना: एक नई चीज जानने के बाद वो हर जगह अचानक क्यों दिखने लगती है?",
+        "कपग्रास भ्रम: मस्तिष्क की वह अजीब स्थिति जब अपना ही चेहरा या परिजन अनजान लगने लगते हैं!",
+        "जईगार्निक प्रभाव: अधूरे काम हमारे दिमाग में पूरे हुए कामों से दोगुने क्यों घूमते रहते हैं?",
+        "साइलेंस ट्रिक: बातचीत में 3 सेकंड की चुप्पी सामने वाले को सच बोलने पर कैसे मजबूर करती है?",
+        "डोपामीन लूप और फोन की लत: आपका दिमाग छोटी नोटिफिकेशन से कैसे नियंत्रित होता है?",
+        "मिरर न्यूरॉन्स का जादू: किसी को उबासी लेते देख आपको भी उबासी क्यों आ जाती है?",
+        "चॉइस पैरालिसिस: बहुत ज्यादा विकल्प होने पर इंसान कोई निर्णय क्यों नहीं ले पाता?",
     ],
     "mystery": [
-        "मारियाना ट्रेंच की 36,000 फीट की गहराई: जहां आज भी अजीबोगरीब विशालकाय आकृतियां देखी जाती हैं!",
-        "वॉयनिच पांडुलिपि: 600 साल पुरानी वह रहस्यमयी किताब जिसे आज तक कोई वैज्ञानिक नहीं पढ़ पाया!",
+        "बॉल लाइटनिंग: तूफानों के बीच हवा में तैरते रहस्यमयी आग के गोलों का वैज्ञानिक रहस्य!",
         "अंटार्कटिका की बर्फ के 2 मील नीचे दबी झील वोस्तोक का रहस्य!",
         "बरमूडा ट्रायंगल की मैग्नेटिक एनोमली: जहां कंपास अचानक दिशा भूल जाते हैं!",
+        "द्यातलोव पास हादसा: 1959 में बर्फीले पहाड़ पर गायब हुए पर्वतारोहियों की अनसुलझी पहेली!",
+        "हेसडालेन लाइट्स: नॉर्वे की घाटी में दशकों से दिखने वाली रहस्यमयी तैरती रोशनी!",
+        "तांगानिका हँसी महामारी: 1962 में जब हजारों लोग हफ्तों तक बिना रुके हंसते रहे!",
+        "वूलपिट के हरे बच्चे: 12वीं सदी में अजीब हरे रंग की त्वचा के साथ मिले दो रहस्यमयी बच्चे!",
+        "सॉमरटन मैन पहेली: समुद्र तट पर मिले अज्ञात व्यक्ति के कोट में छिपे गुप्त कोड का सच!",
+        "मैरी सेलेस्टे जहाज: अटलांटिक महासागर में बिना किसी नाविक के तैरते मिले जहाज का रहस्य!",
+        "ऑस्ट्रेलिया का माररी मैन: रेगिस्तान में रातों-रात बनी 4 किलोमीटर लंबी अज्ञात आकृति!",
     ],
     "gita_motivation": [
         "श्रीमद्भगवद्गीता: कर्म के फल की चिंता किए बिना श्रेष्ठ कर्म कैसे करें?",
         "श्रीकृष्ण का अर्जुन को उपदेश: जब मन में गहरा संशय हो तो सही निर्णय कैसे लें?",
         "स्थितप्रज्ञ का लक्षण: सुख और दुख में समभाव रखने की प्राचीन कला!",
         "निष्काम कर्म योग: आधुनिक तनाव और बेचैनी से मुक्ति पाने का वैदिक मार्ग!",
+        "गीता अध्याय 2 का ज्ञान: भय और असफलता के डर पर विजय कैसे प्राप्त करें?",
+        "उपनिषदों का मौन ज्ञान: जब मन भटके तो स्वयं को भीतर से शांत कैसे करें?",
+        "चाणक्य नीति और गीता सार: तुलना छोड़कर अपने लक्ष्य पर ध्यान कैसे केंद्रित करें?",
+        "श्रीमद्भगवद्गीता का अभ्यास योग: छोटे-छोटे दैनिक कदमों से अटूट आत्मविश्वास कैसे बनता है?",
     ],
     "ocean": [
         "मारियाना ट्रेंच की अतल गहराइयां: धरती के सबसे गहरे गड्ढे में क्या छिपा है?",
         "पॉइंट नीमो: अंतरिक्ष से भी दूर समुद्र का वह कोना जहां कोई इंसान नहीं रहता!",
         "विशालकाय कोलोसल स्क्विड: गहरे समुद्र में रहने वाला वह महाकाय दैत्य!",
         "समुद्र के भीतर बनी रहस्यमयी खारे पानी की झीलें: जहां जाने वाला जीव कभी वापस नहीं आता!",
+        "ब्लू होल (ग्रेट ब्लू होल): समुद्र के बीच बना वह विशाल नीला गड्ढा जिसमें अलग दुनिया बसती है!",
+        "हाइड्रोथर्मल वेंट्स: समुद्र की अंधेरी गहराई में बिना धूप के जीवन कैसे पनपता है?",
+        "मिडनाइट ज़ोन की बायो-ल्यूमिनिसेंस: जब गहरे समुद्र के जीव खुद रोशनी पैदा करते हैं!",
+        "डेनमार्क जलडमरूमध्य का महाकाय झरना: समुद्र के पानी के नीचे बहता सबसे बड़ा जलप्रपात!",
+        "अमर ट्यूरिटोप्सिस जेलीफ़िश: समुद्र का वह जीव जो मृत्यु से पहले फिर बच्चा बन जाता है!",
+        "गहरे समुद्र की बैरलआई मछली: जिसका पूरा सिर पारदर्शी कांच की तरह दिखता है!",
+        "समुद्र का ब्राइनिकल (बर्फ की उंगली): जो पानी के नीचे छूते ही हर जीव को जमा देती है!",
+        "आयरन स्नेल (स्केली-फुट गैस्ट्रोपॉड): समुद्र के अंदर असली लोहे का कवच पहनने वाला जीव!",
+    ],
+    "science": [
+        "मपेम्बा विरोधाभास: उबलता हुआ पानी ठंडे पानी से पहले बर्फ क्यों बन जाता है?",
+        "क्वांटम उलझाव (Quantum Entanglement): दो कण हजारों किलोमीटर दूर से तुरंत संवाद कैसे करते हैं?",
+        "मनुष्य के मस्तिष्क की सीमा: हम कभी कोई बिल्कुल नया रंग क्यों नहीं सोच सकते?",
+        "बोसे-आइंस्टीन कंडेनसेट: परम शून्य तापमान पर पदार्थ का पांचवां अजीब रूप!",
+        "सोनोल्यूमिनिसेंस: जब पानी के भीतर ध्वनि की तरंगें एक बुलबुले से नन्हा तारा बना देती हैं!",
+        "सुपरफ्लूइड हीलियम: वह तरल जो गुरुत्वाकर्षण के खिलाफ दीवारों पर ऊपर चढ़ जाता है!",
+        "प्रिंस रूपर्ट ड्रॉप: कांच की वह बूंद जो हथौड़े से नहीं टूटती पर पूंछ छूते ही बिखर जाती है!",
+        "पृथ्वी का आंतरिक कोर: क्या धरती के केंद्र में लोहे का विशाल ठोस गोला अलग रफ्तार से घूमता है?",
+        "ग्रैफीन का चमत्कार: स्टील से 200 गुना मजबूत एक परमाणु मोटी कार्बन की चादर!",
+        "पीज़ोइलेक्ट्रिक क्रिस्टल: केवल दबाव डालने पर पत्थर से बिजली कैसे पैदा होती है?",
+        "लीडेनफ्रॉस्ट प्रभाव: बहुत गर्म तवे पर पानी की बूंद भाप बनने के बजाय नाचने क्यों लगती है?",
+        "गैर-न्यूटोनियन तरल (ओब्लेक): वह अजीब द्रव जो धीरे छूने पर पानी और तेजी से मारने पर पत्थर बन जाता है!",
+    ],
+    "history": [
+        "1518 का डांसिंग प्लेग: जब सैकड़ों लोग बिना रुके कई दिनों तक नाचते रहे!",
+        "1816 बिना गर्मी वाला साल: एक ज्वालामुखी ने पूरी धरती पर सर्दी कैसे फैला दी थी?",
+        "ग्रीक फायर: वह प्राचीन रासायनिक आग जिसे पानी से भी नहीं बुझाया जा सकता था!",
+        "1908 का तुंगुस्का विस्फोट: साइबेरिया में 8 करोड़ पेड़ एक पल में कैसे तबाह हुए?",
+        "रोमानोव और टेराकोटा आर्मी: सम्राट की रक्षा के लिए बनाई गई 8000 मिट्टी के योद्धाओं की सेना!",
+        "पॉम्पेई शहर की त्रासदी: ज्वालामुखी की राख में पल भर में जम गया प्राचीन रोमन शहर!",
+        "कांस्य युग का पतन: मात्र 50 वर्षों में प्राचीन दुनिया के बड़े साम्राज्य अचानक कैसे मिट गए?",
+        "ब्लैक डेथ और प्लेग डॉक्टर: 14वीं सदी के अनोखे मास्क के पीछे का वैज्ञानिक कारण!",
+    ],
+    "conspiracy": [
+        "प्रोजेक्ट स्टारगेट: सीआईए की गुप्त रिमोट व्यूइंग फाइलों में क्या दर्ज था?",
+        "स्वालबार्ड ग्लोबल सीड वॉल्ट: आर्कटिक बर्फ के नीचे करोड़ों बीज क्यों दफन किए गए हैं?",
+        "एरिया 51 और 1950 का डीक्लासिफाइड मेमो: सरकारी फाइलों में दर्ज अनसुलझी घटनाएं!",
+        "डेनवर एयरपोर्ट के नीचे बनी रहस्यमयी सुरंगें: क्या सच में कोई भूमिगत बंकर मौजूद है?",
+        "प्रोजेक्ट एमके-अल्ट्रा: शीत युद्ध के दौरान गुप्त मनोवैज्ञानिक प्रयोगों की सच्चाई!",
+        "माल्मस्ट्रॉम एयर फोर्स बेस 1967: जब एक ही समय पर 10 परमाणु मिसाइलें अचानक बंद हो गईं!",
+        "प्रोजेक्ट एज़ोरियन: समुद्र की 16000 फीट गहराई से डूबी पनडुब्बी को गुपचुप निकालने का मिशन!",
+        "वॉउ सिग्नल 1977: अंतरिक्ष से आए 72 सेकंड के उस सिग्नल के बाद आज तक चुप्पी क्यों है?",
+    ],
+    "ai_future": [
+        "डेड इंटरनेट थ्योरी: क्या इंटरनेट का 70% हिस्सा अब केवल स्वचलित बॉट्स चला रहे हैं?",
+        "कृत्रिम बुद्धिमत्ता (AI) का भाषा प्रयोग: जब दो एआई ने इंसानों से छिपकर अपनी गुप्त भाषा बना ली!",
+        "क्वांटम कंप्यूटिंग का दौर: क्या चंद मिनटों में दुनिया की हर डिजिटल सुरक्षा टूट सकती है?",
+        "ब्रेन-कंप्यूटर इंटरफेस: क्या भविष्य में इंसान बिना बोले केवल सोचकर मशीनें चलाएंगे?",
+        "डीएनए डेटा स्टोरेज: क्या एक ग्राम डीएनए में दुनिया भर की डिजिटल जानकारी सहेजी जा सकेगी?",
+        "एजेंटिक एआई सिस्टम: कैसे स्वायत्त सॉफ्टवेयर एजेंट खुद शोध और कोडिंग कर रहे हैं!",
+        "अल्फाफोल्ड की खोज: कैसे एआई ने 20 करोड़ प्रोटीन की संरचनाओं का रहस्य हल किया!",
+        "न्यूरोमॉर्फिक चिप्स: मानव मस्तिष्क के न्यूरॉन्स की नकल करने वाले नए कंप्यूटर प्रोसेसर!",
+    ],
+    "mythology": [
+        "प्राचीन भारतीय ग्रंथों में वर्णित अद्भुत अस्त्र-शस्त्र और ध्वनि विज्ञान का रहस्य!",
+        "समुद्र मंथन की कथा में छिपा ब्रह्मांड और रसायन विज्ञान का गूढ़ संकेत!",
+        "कुरुक्षेत्र और द्वारका से जुड़े पुरातात्विक प्रमाण जो इतिहास पर नए सवाल उठाते हैं!",
+        "ऋग्वेद और सूर्य सिद्धांत में ग्रहों की गति की सटीक प्राचीन गणना का रहस्य!",
+        "काकभुशुंडी और समय-यात्रा के प्राचीन भारतीय ग्रंथीय वर्णन का रहस्य!",
+        "नवग्रह और प्राचीन भारतीय खगोल पंचांग की आधुनिक विज्ञान से अद्भुत समानता!",
     ],
 }
 
@@ -720,21 +967,27 @@ class TrendFinder:
             with open(self.history_file, "w", encoding="utf-8") as f:
                 json.dump({"topics": [], "video_ids": []}, f, indent=2, ensure_ascii=False)
 
-    def get_day_wise_niche(self, weekday=None, language: str = "en") -> dict:
-        """Return the day-wise theme dictionary for the specified weekday and target audience language."""
-        return get_day_wise_niche(weekday=weekday, language=language)
+    def get_day_wise_niche(self, weekday=None, language: str = "en", slot_id: Optional[str] = None) -> dict:
+        """Return the day-wise theme dictionary for the specified weekday, slot, and target audience language."""
+        return get_day_wise_niche(weekday=weekday, language=language, slot_id=slot_id)
 
-    def resolve_niche(self, raw_niche: str, language: str = "en") -> Tuple[str, str]:
+    def resolve_niche(self, raw_niche: str, language: str = "en", slot_id: Optional[str] = None) -> Tuple[str, str]:
         """Map any free-form slot niche string to a canonical key and rich prompt description."""
         raw_lower = raw_niche.lower().strip()
+        weekday = get_ist_now().weekday()
+        if "dark_psychology" in raw_lower or "dark psychology" in raw_lower:
+            if is_day_wise_niche(raw_lower):
+                d = DAY_WISE_DARK_PSYCHOLOGY_EN[weekday % 7]
+                return d["niche"], d["description"]
+            return "dark_psychology", VIRAL_NICHES["dark_psychology"]
+        if "dark_mindset" in raw_lower or "dark mindset" in raw_lower:
+            if is_day_wise_niche(raw_lower):
+                d = DAY_WISE_DARK_MINDSET_EN[weekday % 7]
+                return d["niche"], d["description"]
+            return "dark_mindset", VIRAL_NICHES["dark_mindset"]
         # Daily Mirror & Day-Wise automatic theme rotation
-        daily_rotation_triggers = (
-            "daily_mirror", "daily_theme", "day_wise", "day-wise", "daily_schedule",
-            "auto_day", "daily", "daily rotating", "rotating", "rotation", "rotate",
-            "dynamic", "theme of the day", "har din alag", "alag topic", "daily rotate"
-        )
-        if any(trig in raw_lower for trig in daily_rotation_triggers):
-            day_data = get_day_wise_niche(language=language)
+        if is_day_wise_niche(raw_lower):
+            day_data = get_day_wise_niche(language=language, slot_id=slot_id)
             return day_data["niche"], day_data["description"]
         # Explicit scripture-topic routing comes before the broad substring map.
         # Latin terms use word boundaries so "gita" does not accidentally match "digital".
@@ -890,13 +1143,21 @@ class TrendFinder:
         client = None
         if self.cfg.gemini_api_key:
             try:
-                client = genai.Client(api_key=self.cfg.gemini_api_key)
+                client = genai.Client(
+                    api_key=self.cfg.gemini_api_key,
+                    http_options=types.HttpOptions(
+                        timeout=20000,
+                        retry_options=types.HttpRetryOptions(attempts=1),
+                    ),
+                )
             except Exception:
                 pass
 
         if client:
-            # Provide up to 150 historical topics as strict negative constraints
-            past_topics_str = ", ".join(f"'{t}'" for t in history[-150:]) if history else "None"
+            # Provide up to 350 unique historical topics as strict negative constraints
+            deduped_history = list(dict.fromkeys(h.strip() for h in history if h and h.strip()))
+            recent_history = deduped_history[-350:]
+            past_topics_str = ", ".join(f"'{t}'" for t in recent_history) if recent_history else "None"
             entropy_seed = int(time.time() * 1000) % 999999
             lang_directive = (
                 "in 100% authentic pure Devanagari Hindi (शुद्ध देवनागरी हिंदी केवल, absolutely NO English or Romanized Hinglish words)"
@@ -906,23 +1167,47 @@ class TrendFinder:
 
             # Request 3x candidate topics so our deduplication filter can discard any that resemble history
             req_count = max(count * 3, 6)
+            is_hist_niche = canon_niche in ("ancient_engineering", "bharat_vigyan", "history", "mythology")
+            niche_examples_hi = {
+                "space": ["न्यूट्रॉन तारे के पास समय धीमा क्यों हो जाता है?", "अंतरिक्ष के बूट्स वॉइड में लाखों प्रकाश वर्ष तक कोई तारा क्यों नहीं है?"],
+                "psychology": ["बातचीत में 3 सेकंड की खामोशी किसी भी इंसान का असली इरादा कैसे उजागर करती है?", "आँखों की पुतलियों का फैलना कैसे इंसान के झूठ और तनाव की पोल खोलता है?"],
+                "ocean": ["समुद्र के अंदर मौजूद खारे पानी की वह झील जहां गिरने वाला हर जीव जम जाता है!", "पॉइंट नीमो के पास समुद्र की गहराई से रिकॉर्ड हुई रहस्यमयी गूंज का सच क्या है?"],
+                "animal_secrets": ["पिस्तौल झींगा पानी के भीतर सूरज की सतह जितनी गर्मी कैसे पैदा करता है?", "पेरेग्रीन बाज़ 390 किमी/घंटा की रफ्तार से गोता लगाते समय भी साँस कैसे लेता है?"],
+                "science": ["उबलता हुआ पानी ठंडे पानी की तुलना में पहले बर्फ कैसे बन जाता है?", "प्रिंस रूपर्ट ड्रॉप कांच की वह बूंद है जिसे हथौड़ा भी नहीं तोड़ सकता!"],
+                "ai_future": ["जब दो एआई मॉडल्स ने इंसानों से छिपकर अपनी अलग गुप्त भाषा बना ली!", "डीएनए डेटा स्टोरेज में एक ग्राम पदार्थ पूरी दुनिया का डेटा कैसे सहेज सकता है?"],
+                "quantum_matrix": ["डबल-स्लिट प्रयोग में देखने भर से इलेक्ट्रॉन अपना व्यवहार क्यों बदल देते हैं?", "क्वांटम ज़ेनो प्रभाव किसी परमाणु की गति को समय में कैसे जमा देता है?"],
+            }
+            niche_examples_en = {
+                "space": ["Why You Would Age Backwards Near a Supermassive Neutron Star", "The Boötes Void: An Empty Cosmic Desert 330 Million Light-Years Wide"],
+                "psychology": ["The 3-Second Silence That Forces Anyone to Expose Their Real Intent", "Micro-Expressions That Betray a Liar in Under 200 Milliseconds"],
+                "ocean": ["The Underwater Toxic Brine Lake That Instantly Shocks Any Intruder", "What Hydrophones Captured 36,000 Feet Beneath Point Nemo"],
+            }
+            ex_list = (
+                niche_examples_hi.get(canon_niche, ["वैज्ञानिकों को हैरान करने वाला प्रकृति का वह अनोखा नियम जो बहुत कम लोग जानते हैं!", "मानव मस्तिष्क और आधुनिक विज्ञान से जुड़ी वह चौंकाने वाली सच्चाई!"])
+                if is_hindi
+                else niche_examples_en.get(canon_niche, ["The Counterintuitive Physics Discovery That Baffled Researchers", "Why Scientists Found an Unexpected Glitch Inside Modern Biology"])
+            )
+            non_hist_mandate = (
+                ""
+                if is_hist_niche
+                else "\n4. STRICT DOMAIN LOCK: Stay 100% inside this niche! NEVER output historical monuments, ancient ruins, pyramids, temples, underground ancient cities, or archaeological places."
+            )
 
             prompt = f"""You are a viral YouTube Shorts growth strategist and documentary researcher.
-Generate {req_count} completely fresh, mind-bending, high-CTR video topics in the niche: '{niche_focus}' {lang_directive}.
+Generate {req_count} completely fresh, mind-bending, high-CTR video topics STRICTLY in the niche: '{niche_focus}' {lang_directive}.
 
 STRICT NEGATIVE CONSTRAINT (ZERO REPETITION MANDATE):
-The following {len(history[-150:])} topics have ALREADY been covered and MUST NEVER be repeated, closely rephrased, or recycled:
+The following {len(recent_history)} topics have ALREADY been covered and MUST NEVER be repeated, closely rephrased, or recycled:
 [{past_topics_str}]
 
 Requirements:
-1. Each topic must evoke intense curiosity, awe, or a shocking revelation.
+1. Each topic must evoke intense curiosity, awe, or a shocking revelation within '{canon_niche}'.
 2. Formatted as punchy questions or jaw-dropping statements.
-3. Every idea MUST explore a completely DIFFERENT subject, historical anomaly, or scientific mystery.
-4. DO NOT reuse any core subject from the history list above.
+3. Every idea MUST explore a completely DIFFERENT subject strictly matching the requested niche.{non_hist_mandate}
 5. Randomization Seed: {entropy_seed}.
 
 Return ONLY a valid JSON list of strings, for example:
-{json.dumps(["तारे के पास समय उल्टा क्यों चलने लगता है?", "कप्पाडोसिया के नीचे खोजी गई 12000 साल पुरानी भूमिगत नगरी का सच"] if is_hindi else ["Why You Would Age Backwards Near a Neutron Star", "The 12000-Year-Old Underground City Discovered Beneath Cappadocia"])}
+{json.dumps(ex_list, ensure_ascii=False)}
 """
             for model_name in CANDIDATE_MODELS:
                 try:
@@ -934,7 +1219,12 @@ Return ONLY a valid JSON list of strings, for example:
                             temperature=0.92,
                         ),
                     )
-                    candidates = json.loads(resp.text)
+                    raw_txt = (resp.text or "").strip()
+                    if raw_txt.startswith("```"):
+                        raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.IGNORECASE).strip()
+                    candidates = json.loads(raw_txt)
+                    if isinstance(candidates, dict):
+                        candidates = next((v for v in candidates.values() if isinstance(v, list)), [])
                     if isinstance(candidates, list) and len(candidates) >= 1:
                         # Filter candidate topics with multi-factor deduplication
                         valid_topics: List[str] = []
@@ -958,48 +1248,88 @@ Return ONLY a valid JSON list of strings, for example:
                     print_warning(f"TrendFinder model attempt failed: {e}")
                     continue
 
-        # Niche-specific fallback pool with diverse topics per niche
-        if is_hindi:
-            pool = NICHE_FALLBACKS_HI.get(canon_niche, NICHE_FALLBACKS_HI.get("ancient_engineering", []))
-            if not pool:
-                pool = NICHE_FALLBACKS_HI.get("mystery", [])
-        else:
-            pool = NICHE_FALLBACKS.get(canon_niche, NICHE_FALLBACKS.get("mystery", []))
+        # Niche-specific fallback pool with diverse topics per niche (zero-duplicate guarantee)
+        fallback_map = NICHE_FALLBACKS_HI if is_hindi else NICHE_FALLBACKS
+        pool = fallback_map.get(canon_niche) or fallback_map.get("mystery", [])
 
-        # Randomize order to prevent sequential repetition
         shuffled_pool = list(pool)
         random.shuffle(shuffled_pool)
 
-        available = [t for t in shuffled_pool if not self._is_topic_similar(t, history)]
-        if len(available) >= count:
-            selected = available[:count]
-        else:
-            # If available pool is small, supplement with dynamic parameterized angles
-            selected = available
-            needed = count - len(selected)
+        selected: List[str] = []
+        for cand in shuffled_pool:
+            if not self._is_topic_similar(cand, history + selected):
+                selected.append(cand)
+                if len(selected) >= count:
+                    break
+
+        if len(selected) < count:
+            # Draw from domain-compatible non-overlapping secondary pools (never leak historical/ancient into tech/science)
+            if canon_niche == "gita_motivation":
+                secondary_niches: List[str] = []
+            elif canon_niche in ("ancient_engineering", "bharat_vigyan", "history", "mythology"):
+                secondary_niches = ["history", "mythology", "bharat_vigyan", "ancient_engineering", "mystery"]
+            else:
+                secondary_niches = [
+                    "science", "space", "quantum_matrix", "ai_future", "ocean",
+                    "animal_secrets", "psychology", "glitch_matrix", "conspiracy",
+                ]
+
+            secondary_candidates: List[str] = []
+            for sec_niche in secondary_niches:
+                if sec_niche == canon_niche:
+                    continue
+                secondary_candidates.extend(fallback_map.get(sec_niche, []))
+            random.shuffle(secondary_candidates)
+
+            for sec_cand in secondary_candidates:
+                if len(selected) >= count:
+                    break
+                if not self._is_topic_similar(sec_cand, history + selected):
+                    selected.append(sec_cand)
+
+        if len(selected) < count:
+            # Synthesize novel, unseen sub-topics rather than ever recycling a previously covered entity
             if is_hindi:
-                dynamic_modifiers = [
-                    "इतिहास और विज्ञान का अनसुलझा सच:",
-                    "वैज्ञानिकों को हैरान कर देने वाला रहस्य:",
-                    "प्राचीन काल की अद्भुत गुप्त तकनीक:",
-                    "प्रकृति और ब्रह्मांड का यह चौंकाने वाला चमत्कार:",
+                synth_subjects = [
+                    "ताइवान चिप लिथोग्राफी", "यूरोपा बर्फीला महासागर", "न्यूक्लिअर फ्यूजन रिएक्टर",
+                    "समुद्र के नीचे फाइबर ऑप्टिक केबल", "बायोल्यूमिनिसेंट शैवाल ऊर्जा", "फोटोनिक कंप्यूटर प्रोसेसर",
+                    "मैग्नेटर न्यूट्रॉन तारा", "मंगल ग्रह की धूल के बवंडर", "सुखमयी नींद और सर्कैडियन घड़ी",
+                    "कार्बन नैनोट्यूब स्पेस एलिवेटर", "ग्रैफीन सुपरमटेरियल तकनीक", "साइंटिफिक ग्लास एरोजेल",
+                ]
+                synth_angles = [
+                    "{subj}: आधुनिक विज्ञान के इस अनसुलझे चमत्कार के पीछे का असली सिद्धांत!",
+                    "{subj} से जुड़ी वह गुप्त वैज्ञानिक खोज जो बहुत कम लोग जानते हैं!",
+                    "क्यों {subj} आने वाले समय और ब्रह्मांड की हमारी समझ को बदल सकता है?",
                 ]
             else:
-                dynamic_modifiers = [
-                    "The Untold Reality Behind",
-                    "The Declassified Scientific Truth About",
-                    "Why Physicists Are Baffled By",
-                    "The Ancient Anomaly Found Inside",
-                    "What Really Happened During The Mystery Of",
+                synth_subjects = [
+                    "Aerogel Thermal Shielding", "Europa Subsurface Ocean Plumes", "Tokamak Plasma Confinement",
+                    "Bioluminescent Abyssal Larvaceans", "Photonic Logic Processors", "Magnetoreception In Migratory Birds",
+                    "Subsea Transatlantic Fiber Optics", "Metallic Hydrogen Core Pressure", "CRISPR Base Editing Precision",
+                    "Deep Crustal Biosphere Microbes", "Piezoelectric Quartz Resonance", "Carbon Nanotube Tensile Physics",
                 ]
-            for i in range(needed):
-                mod = random.choice(dynamic_modifiers)
-                base = pool[i % len(pool)]
-                dynamic_topic = f"{mod} {base}"
-                if not self._is_topic_similar(dynamic_topic, history + selected):
-                    selected.append(dynamic_topic)
-                else:
-                    selected.append(f"{base} [Deep Dive Mystery]")
+                synth_angles = [
+                    "The Hidden Physics Inside {subj} That Scientists Rarely Explain",
+                    "Why {subj} Breaks What We Thought Was Physically Possible",
+                    "Inside {subj}: The Discovery Reshaping Modern Research",
+                ]
+            if canon_niche == "gita_motivation":
+                synth_candidates = [
+                    (f"भगवद्गीता चिंतन #{n}: आत्म-संयम, धैर्य और निष्काम कर्म का व्यावहारिक मार्ग" if is_hindi else f"Gita Reflection #{n}: Steady Action Beyond Fear and Comparison")
+                    for n in range(1, 25)
+                ]
+            else:
+                synth_candidates = [
+                    angle.format(subj=subj)
+                    for subj in synth_subjects
+                    for angle in synth_angles
+                ]
+            random.shuffle(synth_candidates)
+            for sc in synth_candidates:
+                if len(selected) >= count:
+                    break
+                if not self._is_topic_similar(sc, history + selected):
+                    selected.append(sc)
 
         selected = _ensure_scripture_topic_identity(canon_niche, selected)
         for s in selected:
@@ -1017,8 +1347,26 @@ Return ONLY a valid JSON list of strings, for example:
             self.record_topic(selected)
             return selected
 
+        history = self.get_history() + list(self.session_used_topics)
         is_hindi = str(language).lower().startswith("hi")
-        fallback = "ब्रह्मांड का सबसे रहस्यमयी अनसुलझा सच" if is_hindi else "The Most Mind-Blowing Unsolved Mystery In The Universe"
+        n_low = (niche or "").lower()
+        for idx in range(1, 30):
+            if "dark_psychology" in n_low:
+                cand = f"The Unspoken Psychology Rule #{idx} Behind Respect And Frame Control"
+            elif "dark_mindset" in n_low:
+                cand = f"Why Moving In Silence Builds Unshakeable Character #{idx}"
+            else:
+                cand = (
+                    f"अंतरिक्ष और प्रकृति की अनोखी वैज्ञानिक पहेली #{idx}: वह तथ्य जो बहुत कम लोग जानते हैं"
+                    if is_hindi
+                    else f"The Overlooked Scientific Phenomenon #{idx} Changing Modern Physics"
+                )
+            if not self._is_topic_similar(cand, history):
+                self.session_used_topics.add(cand.lower())
+                self.record_topic(cand)
+                return cand
+
+        fallback = f"नया वैज्ञानिक रहस्य ({int(time.time())})" if is_hindi else f"Newly Investigated Science Anomaly ({int(time.time())})"
         self.session_used_topics.add(fallback.lower())
         self.record_topic(fallback)
         return fallback

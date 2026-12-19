@@ -97,3 +97,38 @@ def test_word_inside_digital_does_not_trigger_spiritual_voice():
         "Digital systems are changing the way people learn.",
         "en",
     ) != "Charon"
+
+
+def test_openmontage_deep_voices_preserved_in_both_languages():
+    deep_voices = (
+        "Algenib",
+        "Charon",
+        "Orus",
+        "Fenrir",
+        "Alnilam",
+        "Algieba",
+        "Schedar",
+        "Enceladus",
+        "Umbriel",
+        "Achird",
+        "Puck",
+        "Aoede",
+        "Kore",
+        "voicestudio_cosmochro",
+    )
+    for v in deep_voices:
+        assert is_voice_language_compatible(v, "en"), f"{v} should be compatible with English"
+        assert is_voice_language_compatible(v, "hi"), f"{v} should be compatible with Hindi"
+        assert resolve_voice_for_content(v, "Dark Truth", "Silence reveals everything.", "en") == v
+        assert resolve_voice_for_content(v, "कड़वा सच", "खामोशी सब कुछ बता देती है।", "hi") == v
+
+    assert (
+        resolve_voice_for_content(
+            "auto",
+            "Silent Discipline",
+            "Walk away quietly and focus on stoic mindset and self respect.",
+            "en",
+        )
+        == "Algenib"
+    )
+

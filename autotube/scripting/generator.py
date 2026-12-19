@@ -14,12 +14,21 @@ from autotube.utils.console import print_error, print_info, print_success, print
 
 # Recommended modern models with automatic fallback prioritized by quota stability
 CANDIDATE_MODELS = [
-    "gemini-3.5-flash-lite",
     "gemini-flash-lite-latest",
+    "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-3.5-flash",
+    "gemini-3-flash-preview",
     "gemini-flash-latest",
+    "gemma-4-26b-a4b-it",
 ]
+
+
+def _parse_model_json(raw_text: Optional[str]) -> dict:
+    """Strip optional markdown code fences and parse JSON returned by Gemini/Gemma models."""
+    cleaned = (raw_text or "").strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE).strip()
+    return json.loads(cleaned)
 
 
 SPIRITUAL_TOPIC_MARKERS = (
@@ -54,45 +63,91 @@ def is_bhagavad_gita_topic(topic: str) -> bool:
     )
 
 
+def _is_interrogative_or_sentence_hindi(text: str) -> bool:
+    """Detect whether a cleaned Devanagari string is a full question/clause rather than a concise noun subject."""
+    if not text:
+        return False
+    lowered = text.strip()
+    sentence_starts = ("जब ", "अगर ", "यदि ", "क्या ", "क्यों ", "कैसे ", "किस ", "कौन ", "जहाँ ", "जितना ")
+    clause_or_verb_markers = (
+        ",", "|", "—", "क्या है", "क्यों है", "क्यों होता", "कैसे होता", "कैसे काम",
+        "जाता है", "होता है", "होती है", "होते हैं", "सकता है", "सकती है",
+        "रहा होता", "रही होती", "नहीं बचता", "बचता है", "करता है", "करती है",
+        "जो ", "जिसे ", "जिसकी ", "जिसके ", "जिसमें ", "तो उसकी", "तो उसके", "तो यह",
+    )
+    if lowered.startswith(sentence_starts):
+        return True
+    if any(marker in lowered for marker in clause_or_verb_markers):
+        return True
+    words = lowered.split()
+    return len(words) > 8 or len(lowered) > 55
+
+
+def _clean_hindi_noun_tail(phrase: str) -> str:
+    """Condense a long Hindi clause into a short grammatical subject phrase without dangling verbs/postpositions."""
+    stripped = re.sub(r"^(?:जब|अगर|यदि|क्या आप जानते हैं कि|आखिर क्यों|आखिर कैसे|आखिर क्या)\s+", "", phrase).strip()
+    stripped = re.split(r"(?:,\s*(?:तो|लेकिन|पर|मगर)|क्या है|क्यों होता|कैसे होता|जो\s+)", stripped, maxsplit=1)[0].strip()
+    stop_tails = {"में", "को", "के", "का", "की", "से", "पर", "ने", "और", "या", "वह", "यह", "है", "हैं", "था", "थी", "थे", "हो", "रहा", "रही", "रहे", "होता", "होती", "बचता", "जो"}
+    words = stripped.split()[:6]
+    while words and words[-1] in stop_tails:
+        words.pop()
+    candidate = " ".join(words).strip()
+    if len(candidate) >= 6 and len(candidate) <= 48 and not _is_interrogative_or_sentence_hindi(candidate):
+        return candidate
+    return ""
+
+
 def extract_hindi_subject(topic: str) -> str:
     """Extract or map a topic to a natural, dignified Hindi subject phrase (शुद्ध देवनागरी).
-    Guarantees zero raw English text is ever injected into Hindi spoken narration.
+    Guarantees zero raw English text or ungrammatical question sentences are injected into narration/titles.
     """
     if not topic:
         return "इस अद्भुत और अनसुलझे रहस्य"
 
     clean = topic.strip()
-    # If the topic already contains substantial Devanagari, clean it
+    t_lower = topic.lower()
+
+    def _map_bilingual_domain(text_low: str) -> Optional[str]:
+        if any(k in text_low for k in ("झूठ", "पॉलीग्राफ", "एफबीआई", "मांसपेश", "नाक", "सूक्ष्म कंपन", "fbi", "lie", "lying", "polygraph", "deception", "micro-expression", "interrogation")):
+            return "चेहरे के सूक्ष्म संकेतों और झूठ पकड़ने के इस विज्ञान"
+        if any(k in text_low for k in ("stupa", "brick", "mandir", "temple", "kailasa", "pillar", "ancient engineering", "pyramid", "architecture", "monolith", "stone", "lepakshi", "ellora", "derinkuyu", "gobekli", "dwarka", "metallurgy", "iron pillar", "मंदिर", "स्तूप", "पिरामिड", "मिस्र", "इतिहास", "प्राचीन", "किला")):
+            return "प्राचीन निर्माण कला और इतिहास के इस अद्भुत रहस्य"
+        if any(k in text_low for k in ("jellyfish", "falcon", "animal", "bird", "creature", "predator", "squid", "shrimp", "venom", "frog", "tiger", "cheetah", "badger", "crocodile", "axolotl", "tardigrade", "eel", "octopus", "जानवर", "पक्षी", "बाज़", "शेर", "सांप", "जीव")):
+            return "प्रकृति और अनोखे जीवों के इस चौंकाने वाले जैविक चमत्कार"
+        if any(k in text_low for k in ("space", "galaxy", "black hole", "cosmic", "universe", "planet", "star", "radiation", "nebula", "vacuum", "void", "stargate", "area 51", "starfish prime", "supernova", "exoplanet", "अंतरिक्ष", "ब्रह्मांड", "ब्लैक होल", "तारा", "ग्रह", "चांद", "सूर्य")):
+            return "अंतरिक्ष और ब्रह्मांड के इस अनसुलझे रहस्य"
+        if any(k in text_low for k in ("ocean", "sea", "trench", "mariana", "abyss", "underwater", "deep earth", "brine pool", "point nemo", "समुद्र", "महासागर", "सागर")):
+            return "गहरे समुद्र और महासागर के इस रहस्यमयी रहस्य"
+        if any(k in text_low for k in ("gita", "krishna", "arjuna", "karma", "upanishad", "chanakya", "scripture", "sanatan", "vedic", "गीता", "कृष्ण", "अर्जुन", "वेद", "शास्त्र", "महाभारत")):
+            return "श्रीमद्भगवद्गीता और वेदों की इस दिव्य और अनमोल सीख"
+        if any(k in text_low for k in ("psychology", "behavior", "body language", "habit", "personality", "emotion", "stress", "मनोविज्ञान", "बॉडी लैंग्वेज", "व्यवहार", "पलक", "आदत", "डर", "गुस्सा")):
+            return "मानव मनोविज्ञान और व्यवहार के इस अनोखे रहस्य"
+        if any(k in text_low for k in ("brain", "mind", "aging", "foot-first", "human", "sleep", "dream", "memory", "subconscious", "दिमाग", "मस्तिष्क", "नींद", "सपना", "इंसान", "मानव")):
+            return "मानव शरीर और मस्तिष्क के इस हैरतअंगेज विज्ञान"
+        if any(k in text_low for k in ("quantum", "matrix", "simulation", "time", "physics", "paradox", "boltzmann", "zeno", "speed of light", "क्वांटम", "समय")):
+            return "समय और क्वांटम भौतिकी के इस हैरान कर देने वाले रहस्य"
+        if any(k in text_low for k in ("history", "lost library", "alexandria", "ancient", "war", "emperor", "civilization", "सभ्यता", "युद्ध")):
+            return "प्राचीन इतिहास और सभ्यताओं के इस अनसुलझे रहस्य"
+        return None
+
+    # If the topic already contains substantial Devanagari, keep short noun phrases intact,
+    # while condensing full Hindi questions/sentences into grammatical subjects.
     devanagari_chars = [c for c in clean if "\u0900" <= c <= "\u097f"]
     if len(devanagari_chars) >= 4:
-        # Strip trailing punctuation, tags, and parenthesized English
         clean = re.sub(r"[#!\?:].*$", "", clean).strip()
         clean = re.sub(r"\([A-Za-z0-9\s,\-_]+\)", "", clean)  # remove (Immortal Jellyfish) etc.
         clean = re.sub(r"[A-Za-z0-9]+", "", clean).strip()
         clean = re.sub(r"\s+", " ", clean).strip()
-        if len(clean) >= 4:
+        if len(clean) >= 4 and not _is_interrogative_or_sentence_hindi(clean):
             return clean
+        mapped_hi = _map_bilingual_domain(t_lower)
+        if mapped_hi:
+            return mapped_hi
+        condensed = _clean_hindi_noun_tail(clean)
+        if condensed:
+            return condensed
 
-    # If topic has English words, map domain keywords to pure Devanagari
-    t_lower = topic.lower()
-    if any(k in t_lower for k in ("stupa", "brick", "mandir", "temple", "kailasa", "pillar", "ancient engineering", "pyramid", "architecture", "monolith", "stone", "lepakshi", "ellora", "derinkuyu", "gobekli", "dwarka", "metallurgy", "iron pillar")):
-        return "प्राचीन भारतीय निर्माण कला और स्तूपों के इस अद्भुत रहस्य"
-    elif any(k in t_lower for k in ("jellyfish", "falcon", "animal", "bird", "creature", "predator", "squid", "shrimp", "venom", "frog", "tiger", "cheetah", "badger", "crocodile", "axolotl", "tardigrade", "eel", "octopus")):
-        return "प्रकृति और अनोखे जीवों के इस चौंकाने वाले जैविक चमत्कार"
-    elif any(k in t_lower for k in ("space", "galaxy", "black hole", "cosmic", "universe", "planet", "star", "radiation", "nebula", "vacuum", "void", "stargate", "area 51", "starfish prime", "supernova", "exoplanet")):
-        return "अंतरिक्ष और ब्रह्मांड के इस अनसुलझे रहस्य"
-    elif any(k in t_lower for k in ("ocean", "sea", "trench", "mariana", "abyss", "underwater", "deep earth", "brine pool", "point nemo")):
-        return "गहरे समुद्र और महासागर के इस रहस्यमयी रहस्य"
-    elif any(k in t_lower for k in ("brain", "mind", "psychology", "aging", "foot-first", "human", "sleep", "dream", "memory", "subconscious")):
-        return "मानव शरीर और मस्तिष्क के इस हैरतअंगेज विज्ञान"
-    elif any(k in t_lower for k in ("quantum", "matrix", "simulation", "time", "physics", "paradox", "boltzmann", "zeno", "speed of light")):
-        return "समय और क्वांटम भौतिकी के इस हैरान कर देने वाले रहस्य"
-    elif any(k in t_lower for k in ("gita", "krishna", "arjuna", "karma", "upanishad", "chanakya", "scripture", "sanatan", "vedic")):
-        return "श्रीमद्भगवद्गीता और वेदों की इस दिव्य और अनमोल सीख"
-    elif any(k in t_lower for k in ("history", "lost library", "alexandria", "ancient", "war", "emperor", "civilization")):
-        return "प्राचीन इतिहास और सभ्यताओं के इस अनसुलझे रहस्य"
-    else:
-        return "इतिहास और विज्ञान से जुड़े इस हैरतअंगेज रहस्य"
+    return _map_bilingual_domain(t_lower) or "इस अद्भुत और अनसुलझे रहस्य"
 
 
 def get_subject_outro_text(topic: str, language: str = "en", is_short: bool = True, target_duration: int = 55) -> str:
@@ -255,7 +310,7 @@ class ScriptGenerator:
             try:
                 self.client = genai.Client(
                     api_key=self.api_key,
-                    http_options=types.HttpOptions(timeout=30000),
+                    http_options=types.HttpOptions(timeout=45000),
                 )
             except Exception as e:
                 print_warning(f"Could not initialize Gemini client: {e}")
@@ -351,17 +406,30 @@ class ScriptGenerator:
         return ensure_subject_outro_cta(script, topic, language, is_short=(target_duration < 90), target_duration=target_duration)
 
     def generate_short_script(
-        self, topic: str, target_duration: int = 50, language: str = "en"
+        self, topic: str, target_duration: int = 50, language: str = "en", niche_hint: Optional[str] = None
     ) -> ShortScript:
         """Generate a viral YouTube Short script for the given topic in English or Hindi."""
         is_hindi = language.lower() in ("hi", "hindi")
         from autotube.scripting.prompts import (
+            DARK_MINDSET_SHORTS_PROMPT,
             ENGLISH_GITA_MOTIVATION_PROMPT,
             HINDI_GITA_MOTIVATION_PROMPT,
             HINDI_SHORTS_SYSTEM_PROMPT,
             SHORTS_SYSTEM_PROMPT,
         )
 
+        is_dark_mindset = (not is_hindi) and (
+            str(niche_hint or "").lower() in ("dark_mindset", "dark_psychology")
+            or any(
+                k in f"{topic} {niche_hint or ''}".lower()
+                for k in (
+                    "dark mindset", "dark psychology", "joker", "stoic", "sigma",
+                    "self-respect", "self respect", "silence", "frame control",
+                    "scarcity effect", "guilt-trip", "boundaries", "cold truth",
+                    "angry", "anger", "reacting", "answering too fast", "fake respect",
+                )
+            )
+        )
         is_gita_spiritual = is_gita_granth_motivation_topic(topic)
         if not self.client:
             print_warning(
@@ -371,7 +439,10 @@ class ScriptGenerator:
                 return self._generate_spiritual_fallback(topic, target_duration, language)
             return self._generate_fallback_short(topic, target_duration, language=language)
 
-        if is_gita_spiritual and target_duration < 90:
+        if is_dark_mindset and target_duration < 90:
+            sys_prompt = DARK_MINDSET_SHORTS_PROMPT
+            target_duration = min(target_duration, 36)
+        elif is_gita_spiritual and target_duration < 90:
             sys_prompt = HINDI_GITA_MOTIVATION_PROMPT if is_hindi else ENGLISH_GITA_MOTIVATION_PROMPT
         elif is_gita_spiritual and target_duration >= 90:
             # The spiritual Shorts prompt has a hard 50-second limit. Do not reuse
@@ -437,10 +508,11 @@ MANDATORY STRUCTURAL REQUIREMENTS:
                         temperature=0.75,
                     ),
                 )
-                data = json.loads(response.text)
+                data = _parse_model_json(response.text)
                 script = ShortScript(**data)
-                # Ensure spoken outro CTA matches subject with like, subscribe, support (<30s has zero spoken CTA)
-                script = ensure_subject_outro_cta(script, topic, language, is_short=(target_duration < 90), target_duration=target_duration)
+                # Ensure spoken outro CTA matches subject (skip for short Dark Mindset punchlines)
+                if not is_dark_mindset:
+                    script = ensure_subject_outro_cta(script, topic, language, is_short=(target_duration < 90), target_duration=target_duration)
                 if is_hindi and script.scenes:
                     import re
                     has_foreign_script = any(
@@ -510,7 +582,7 @@ Rules:
                         temperature=0.85,
                     ),
                 )
-                data = json.loads(response.text)
+                data = _parse_model_json(response.text)
                 script = ShortScript(**data)
                 if script.scenes:
                     script.narration = " ".join(s.narration.strip() for s in script.scenes if s.narration.strip())
@@ -562,7 +634,7 @@ Rules:
                         temperature=0.8,
                     ),
                 )
-                data = json.loads(response.text)
+                data = _parse_model_json(response.text)
                 script = ShortScript(**data)
                 if script.scenes:
                     script.narration = " ".join(s.narration.strip() for s in script.scenes if s.narration.strip())
@@ -639,7 +711,7 @@ CRITICAL REQUIREMENTS:
                         temperature=0.75,
                     ),
                 )
-                data = json.loads(response.text)
+                data = _parse_model_json(response.text)
                 script = ShortScript(**data)
                 if script.scenes:
                     script.narration = " ".join(s.narration.strip() for s in script.scenes if s.narration.strip())
@@ -682,7 +754,7 @@ Provide title, description, tags, and each scene with spoken narration and visua
                         temperature=0.7,
                     ),
                 )
-                data = json.loads(response.text)
+                data = _parse_model_json(response.text)
                 print_success(f"Documentary Script generated with {model_name}!")
                 return LongVideoScript(**data)
             except Exception as e:
@@ -696,47 +768,155 @@ Provide title, description, tags, and each scene with spoken narration and visua
         self, topic: str, target_duration: int, language: str = "en"
     ) -> ShortScript:
         """Smart fallback short script when API key is not yet set - uses topic-specific scenes in target language."""
-        clean_topic = topic.strip().capitalize()
-        # Extract core subject words for search (remove common filler)
-        topic_words = [w for w in topic.lower().split() if len(w) > 2 and w not in {'the', 'and', 'for', 'how', 'why', 'what', 'when', 'about'}]
-        search_term = ' '.join(topic_words[:3]) if topic_words else clean_topic.lower()
+        from autotube.media.hindi_visual_extractor import extract_english_visual_queries
 
-        is_hi = str(language).lower().startswith("hi") or any('\u0900' <= c <= '\u097f' for c in topic)
+        clean_topic = topic.strip().capitalize()
+        # Extract ASCII-only English tokens first; never leak raw Devanagari into stock search terms
+        ascii_words = [
+            w for w in re.findall(r"[a-zA-Z]{3,}", topic.lower())
+            if w not in {"the", "and", "for", "how", "why", "what", "when", "about", "this", "that", "from", "with"}
+        ]
+        extracted = extract_english_visual_queries(topic, topic=topic, scene_idx=0)
+        en_subject = str(extracted.get("subject") or (" ".join(ascii_words[:3]) if ascii_words else "mysterious phenomenon")).strip()
+        en_queries = [q for q in extracted.get("search_queries", []) if q and any("a" <= c.lower() <= "z" for c in q)]
+        search_term = " ".join(ascii_words[:3]) if ascii_words else en_subject
+
+        is_hi = str(language).lower().startswith("hi") or any("\u0900" <= c <= "\u097f" for c in topic)
+        t_lower = topic.lower()
         if is_hi:
             hi_subj = extract_hindi_subject(topic)
-            hook = f"{hi_subj} के बारे में यह चौंकाने वाला सच कोई नहीं जानता!"
-            scenes = [
-                ShortScene(
-                    scene_number=1,
-                    narration=f"{hi_subj} के बारे में यह चौंकाने वाला सच बहुत कम लोग जानते हैं।",
-                    visual_subject=search_term,
-                    visual_description=f"Dramatic reveal shot related to {search_term}",
-                    search_keywords=[search_term, topic_words[0] if topic_words else "ancient mystery"],
-                ),
-                ShortScene(
-                    scene_number=2,
-                    narration="वैज्ञानिक भी हैरान हैं कि सदियों पहले ऐसी अद्भुत तकनीक और ज्ञान कैसे विकसित हुआ।",
-                    visual_subject=f"{search_term} closeup",
-                    visual_description=f"Detailed close-up view related to {search_term}",
-                    search_keywords=[f"{topic_words[0] if topic_words else search_term} detail",
-                                     topic_words[1] if len(topic_words) > 1 else search_term],
-                ),
-                ShortScene(
-                    scene_number=3,
-                    narration="इसके भीतर एक ऐसा गहरा रहस्य छिपा है, जिसे देखकर आज के आधुनिक वैज्ञानिक भी दंग रह जाते हैं।",
-                    visual_subject=f"{search_term} mystery",
-                    visual_description=f"Mysterious and dramatic perspective of {search_term}",
-                    search_keywords=[f"{search_term} secret",
-                                     topic_words[-1] if topic_words else "mystery"],
-                ),
-                ShortScene(
-                    scene_number=4,
-                    narration="यह खोज साबित करती है कि हमारी दुनिया में आज भी ऐसे कई अनसुलझे राज़ मौजूद हैं।",
-                    visual_subject=f"{search_term} dramatic",
-                    visual_description=f"Epic dramatic perspective of {search_term} for the finale",
-                    search_keywords=[search_term, f"{search_term} dramatic"],
-                ),
-            ]
+            hook = f"{hi_subj} के बारे में यह चौंकाने वाला सच बहुत कम लोग जानते हैं!"
+
+            is_psych_or_human = any(
+                k in t_lower
+                for k in (
+                    "मनोविज्ञान", "झूठ", "दिमाग", "मस्तिष्क", "बॉडी लैंग्वेज", "पलक", "आँख", "चेहर", "नाक",
+                    "मांसपेश", "हावभाव", "एफबीआई", "पॉलीग्राफ", "इंसान", "व्यवहार", "नींद", "आदत", "डर", "गुस्सा",
+                    "psychology", "mind", "brain", "lie", "lying", "body language", "micro", "human",
+                    "sleep", "habit", "behavior", "fbi", "polygraph", "deception", "interrogation",
+                )
+            )
+            is_lie_detection = any(
+                k in t_lower
+                for k in (
+                    "झूठ", "पॉलीग्राफ", "एफबीआई", "fbi", "lie", "lying", "polygraph",
+                    "deception", "interrogation", "micro-expression", "मांसपेश", "नाक",
+                )
+            )
+            is_ocean = (not is_psych_or_human) and any(
+                k in t_lower
+                for k in (
+                    "ocean", "sea", "trench", "mariana", "abyss", "point nemo", "brine pool",
+                    "समुद्र", "महासागर", "सागर", "मारियाना", "पॉइंट नीमो", "खारे पानी की झील", "जलडमरूमध्य",
+                )
+            )
+            is_animal = (not is_psych_or_human) and any(
+                k in t_lower
+                for k in (
+                    "animal", "falcon", "cheetah", "jellyfish", "shrimp", "badger", "octopus", "eel", "shark",
+                    "जानवर", "पक्षी", "जीव", "जेलीफ़िश", "बाज़", "झींगा", "हनी बैजर", "शार्क", "ऑक्टोपस", "ईल", "बीटल",
+                )
+            )
+            is_ai_tech = (not is_psych_or_human) and any(
+                k in t_lower
+                for k in (
+                    "artificial intelligence", "ai ", "robot", "neuralink", "quantum computing", "dna data", "chip",
+                    "एआई", "कृत्रिम बुद्धिमत्ता", "रोबोट", "क्वांटम कंप्यूटिंग", "इंटरनेट", "प्रोसेसर", "ब्रेन-कंप्यूटर", "चिप",
+                )
+            )
+            is_quantum = (not is_psych_or_human) and (not is_ai_tech) and any(
+                k in t_lower
+                for k in (
+                    "quantum", "time dilation", "double slit", "boltzmann", "vacuum decay", "simulation",
+                    "क्वांटम", "टाइम डाइलेशन", "डबल स्लिट", "सिमुलेशन", "टॉरेड", "मंडेला इफ़ेक्ट", "डेजा वू",
+                )
+            )
+            is_space = any(k in t_lower for k in ("space", "black hole", "galaxy", "अंतरिक्ष", "ब्रह्मांड", "ब्लैक होल", "तारा", "ग्रह", "चांद", "सूर्य"))
+            is_history = (not is_psych_or_human) and (not is_ocean) and (not is_animal) and (not is_ai_tech) and (not is_quantum) and any(
+                k in t_lower for k in ("history", "ancient", "temple", "stupa", "इतिहास", "प्राचीन", "मंदिर", "स्तूप", "सभ्यता", "किला")
+            )
+
+            if is_lie_detection:
+                hi_lines = [
+                    "जब कोई इंसान झूठ बोलता है, तो उसका चेहरा एक सेकंड के पांचवें हिस्से में असली सच्चाई बयां कर देता है।",
+                    "मनोवैज्ञानिक शोध बताते हैं कि झूठ बोलते समय तनाव बढ़ने से नाक की ऊपरी मांसपेशियों में रक्त प्रवाह और हल्की सिहरन बढ़ जाती है।",
+                    "पूछताछ के दौरान जांच अधिकारी चेहरे के इन्हीं सूक्ष्म हाव-भाव, नाक छूने की आदत और अनियंत्रित कंपन को तुरंत भांप लेते हैं।",
+                    "इंसान शब्दों से झूठ बोल सकता है, लेकिन उसका दिमाग और चेहरे की मांसपेशियां कभी झूठ नहीं छिपा पातीं।",
+                ]
+            elif is_psych_or_human:
+                hi_lines = [
+                    f"{hi_subj} के बारे में यह चौंकाने वाला सच बहुत कम लोग गौर से देखते हैं।",
+                    "अक्सर हमारे छोटे-छोटे संकेत और शारीरिक प्रतिक्रियाएं अनजाने में अंदर की असली सच्चाई दिखा देती हैं।",
+                    "मनोविज्ञान और व्यवहार विज्ञान के मुताबिक दिमाग तनाव या दबाव में इन सूक्ष्म संकेतों को छिपा नहीं पाता।",
+                    "अगर आप ध्यान से किसी के हाव-भाव और प्रतिक्रियाओं को समझें, तो अनकही बातें भी साफ नजर आने लगती हैं।",
+                ]
+            elif is_ocean:
+                hi_lines = [
+                    f"{hi_subj} से जुड़ा यह समुद्री रहस्य आज भी वैज्ञानिकों को हैरान करता है।",
+                    "समुद्र की हजारों मीटर गहरी अंधेरी परतों में अत्यधिक दबाव और ठंड के बीच बेहद अनोखी घटनाएं घटती हैं।",
+                    "सोनार स्कैन और गहरे समुद्र की पनडुब्बियों ने यहाँ ऐसे अद्भुत प्राकृतिक दृश्य और जीव रिकॉर्ड किए हैं।",
+                    "सच्चाई यह है कि इंसान अंतरिक्ष के बारे में जितना जानता है, धरती के अपने महासागरों का बड़ा हिस्सा आज भी उतना ही अनदेखा है।",
+                ]
+            elif is_animal:
+                hi_lines = [
+                    f"{hi_subj} से जुड़ा यह प्राकृतिक चमत्कार किसी सुपरपावर से कम नहीं है।",
+                    "लाखों सालों के विकास ने प्रकृति के इन जीवों को ऐसी अद्भुत शारीरिक क्षमता दी है जो आधुनिक मशीनों को भी मात देती है।",
+                    "जीव वैज्ञानिकों के शोध बताते हैं कि शिकार करने और खुद को बचाने की इनकी तकनीक अकल्पनीय सटीकता से काम करती है।",
+                    "प्रकृति की दुनिया में ऐसे कई अनोखे जीव मौजूद हैं जिनकी ताकत कल्पना से भी परे है।",
+                ]
+            elif is_ai_tech:
+                hi_lines = [
+                    f"{hi_subj} से जुड़ी यह तकनीकी खोज आने वाले कल की तस्वीर पूरी तरह बदल सकती है।",
+                    "दुनिया भर की बड़ी प्रयोगशालाएं और शोधकर्ता तेजी से ऐसी नई प्रणालियों पर काम कर रहे हैं जो पहले असंभव मानी जाती थीं।",
+                    "कंप्यूटिंग और आधुनिक तकनीक की यह रफ्तार इंसानी काम करने और सोचने के तरीके को नया आकार दे रही है।",
+                    "आने वाले दशक में यह विज्ञान हमारी रोजमर्रा की जिंदगी का सबसे अहम हिस्सा बन सकता है।",
+                ]
+            elif is_quantum:
+                hi_lines = [
+                    f"{hi_subj} से जुड़ा यह सिद्धांत हमारी वास्तविकता की समझ को पूरी तरह झकझोर देता है।",
+                    "भौतिकी के सूक्ष्म स्तर पर समय, कण और ऊर्जा हमारे आम अनुभव से बिल्कुल अलग नियमों के अनुसार चलते हैं।",
+                    "प्रयोगशालाओं में किए गए परीक्षण साबित करते हैं कि केवल निरीक्षण करने भर से कणों का व्यवहार बदल सकता है।",
+                    "यह खोज दिखाती है कि ब्रह्मांड की असली संरचना हमारी आंखों को दिखने वाली दुनिया से कहीं अधिक रहस्यमयी है।",
+                ]
+            elif is_space:
+                hi_lines = [
+                    f"{hi_subj} से जुड़ा यह रहस्यमयी सच बहुत कम लोग जानते हैं।",
+                    "आधुनिक दूरबीनों और वैज्ञानिक शोध ने इसके बारे में ऐसे चौंकाने वाले तथ्य सामने रखे हैं।",
+                    "ब्रह्मांड के इस हिस्से में ऐसे अनोखे भौतिक नियम काम करते हैं, जिन्हें समझना आज भी चुनौती है।",
+                    "यह खोज बताती है कि हमारे ब्रह्मांड में अभी भी अनगिनत अद्भुत रहस्य छिपे हुए हैं।",
+                ]
+            elif is_history:
+                hi_lines = [
+                    f"{hi_subj} के बारे में यह चौंकाने वाला सच बहुत कम लोग जानते हैं।",
+                    "वैज्ञानिक भी हैरान हैं कि सदियों पहले ऐसी अद्भुत तकनीक और ज्ञान कैसे विकसित हुआ।",
+                    "इसके भीतर एक ऐसा गहरा रहस्य छिपा है, जिसे देखकर आज के आधुनिक शोधकर्ता भी दंग रह जाते हैं।",
+                    "यह खोज साबित करती है कि हमारे प्राचीन इतिहास में आज भी कई अनसुलझे राज़ मौजूद हैं।",
+                ]
+            else:
+                hi_lines = [
+                    f"{hi_subj} के बारे में यह अनोखा तथ्य बहुत कम लोगों को पता होता है।",
+                    "जब वैज्ञानिकों और विशेषज्ञों ने इसे करीब से परखा, तो इसके पीछे की असली वजह सामने आई।",
+                    "इसके हर छोटे पहलू में ऐसा दिलचस्प विज्ञान छिपा है, जो पहली नजर में दिखाई नहीं देता।",
+                    "ध्यान से देखने पर समझ आता है कि हमारे आसपास की हर छोटी घटना के पीछे एक गहरा कारण होता है।",
+                ]
+
+            scenes = []
+            for idx_s, line in enumerate(hi_lines):
+                q_pack = extract_english_visual_queries(line, topic=topic, scene_idx=idx_s)
+                sc_subj = str(q_pack.get("subject") or (en_queries[idx_s % len(en_queries)] if en_queries else en_subject)).strip()
+                sc_kws = [
+                    q for q in (q_pack.get("search_queries") or [])
+                    if q and any("a" <= c.lower() <= "z" for c in q)
+                ] or [sc_subj, en_subject]
+                scenes.append(
+                    ShortScene(
+                        scene_number=idx_s + 1,
+                        narration=line,
+                        visual_subject=sc_subj,
+                        visual_description=f"Realistic documentary visual depicting {sc_subj} aligned with: {line[:80]}",
+                        search_keywords=sc_kws[:3],
+                    )
+                )
             title = f"{hi_subj} का चौंकाने वाला सच! #Shorts"
         else:
             hook = f"Nobody talks about the hidden truth behind {clean_topic}!"
@@ -746,15 +926,15 @@ Provide title, description, tags, and each scene with spoken narration and visua
                     narration=f"Nobody talks about the hidden truth behind {clean_topic}!",
                     visual_subject=search_term,
                     visual_description=f"Dramatic reveal shot related to {clean_topic}",
-                    search_keywords=[search_term, topic_words[0] if topic_words else clean_topic.lower()],
+                    search_keywords=[search_term, ascii_words[0] if ascii_words else en_subject],
                 ),
                 ShortScene(
                     scene_number=2,
                     narration=f"Most people think they understand {clean_topic}, but what was recently uncovered completely changes everything we thought we knew.",
                     visual_subject=f"{search_term} closeup",
                     visual_description=f"Detailed close-up view related to {clean_topic}",
-                    search_keywords=[f"{topic_words[0] if topic_words else clean_topic.lower()} detail",
-                                     topic_words[1] if len(topic_words) > 1 else search_term],
+                    search_keywords=[f"{ascii_words[0] if ascii_words else en_subject} detail",
+                                     ascii_words[1] if len(ascii_words) > 1 else search_term],
                 ),
                 ShortScene(
                     scene_number=3,
@@ -762,7 +942,7 @@ Provide title, description, tags, and each scene with spoken narration and visua
                     visual_subject=f"{search_term} mystery",
                     visual_description=f"Mysterious and dramatic perspective of {clean_topic}",
                     search_keywords=[f"{search_term} secret",
-                                     topic_words[-1] if topic_words else clean_topic.lower()],
+                                     ascii_words[-1] if ascii_words else en_subject],
                 ),
                 ShortScene(
                     scene_number=4,
@@ -775,6 +955,8 @@ Provide title, description, tags, and each scene with spoken narration and visua
             title = f"The Hidden Truth About {clean_topic}! #Shorts"
 
         narration = " ".join(s.narration for s in scenes)
+        safe_tag_words = "".join(re.findall(r"[a-zA-Z0-9\u0900-\u097f]+", clean_topic))[:24]
+        extra_tags = [f"#{safe_tag_words}"] if safe_tag_words and len(safe_tag_words) >= 3 else []
         fb_script = ShortScript(
             title=title,
             topic=topic,
@@ -783,7 +965,7 @@ Provide title, description, tags, and each scene with spoken narration and visua
             narration=narration,
             call_to_action=get_subject_outro_text(topic, "hi" if is_hi else "en", is_short=(target_duration < 90)),
             visual_keywords=[s.visual_subject for s in scenes],
-            tags=["#Shorts", "#facts", "#science", f"#{clean_topic.replace(' ', '')}"],
+            tags=["#Shorts", "#facts", "#science"] + extra_tags,
             estimated_duration_sec=target_duration,
         )
         return ensure_subject_outro_cta(fb_script, topic, "hi" if is_hi else "en", is_short=(target_duration < 90), target_duration=target_duration)

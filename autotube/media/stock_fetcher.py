@@ -713,6 +713,8 @@ class StockFetcher:
         require_video: bool = True,
     ) -> List[Path]:
         """Fetch a strictly verified, unique video/visual asset for every scene (no duplicates within a video)."""
+        from autotube.utils.file_utils import has_duplicate_file_content
+
         assets: List[Path] = []
         used_paths: Set[Path] = set()  # Prevent same clip within one video
 
@@ -739,8 +741,8 @@ class StockFetcher:
                 require_video=require_video,
             )
 
-            # If this exact file was already used in a previous scene, try alternate keywords
-            if asset in used_paths:
+            # If this exact file OR identical content hash was already used in a previous scene, try alternate keywords
+            if asset in used_paths or (asset and has_duplicate_file_content(Path(asset), assets)):
                 asset_label = getattr(asset, "name", str(asset))
                 print_warning(f"Scene {idx+1} got duplicate visual ({asset_label}), trying alternate keywords...")
                 alt_candidates = list(keywords or []) + [
@@ -759,11 +761,11 @@ class StockFetcher:
                         orientation=orientation,
                         require_video=require_video,
                     )
-                    if alt_asset and alt_asset not in used_paths:
+                    if alt_asset and alt_asset not in used_paths and not has_duplicate_file_content(Path(alt_asset), assets):
                         asset = alt_asset
                         break
 
-            if asset in used_paths and require_video:
+            if (asset in used_paths or (asset and has_duplicate_file_content(Path(asset), assets))) and require_video:
                 asset_label = getattr(asset, "name", str(asset))
                 raise RuntimeError(
                     f"Visual Pipeline Fail-Closed: Scene {idx+1} received duplicate footage '{asset_label}'. "

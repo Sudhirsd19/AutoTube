@@ -256,9 +256,9 @@
             </div>
             <div class="text-xs font-bold text-cyan-300 truncate">CosmoChronicle (@cosmochro)</div>
             <div class="text-[11px] text-slate-400 space-y-1 pt-1 border-t border-slate-800/60">
-              <div class="flex justify-between"><span>Daily Slots:</span><span class="text-slate-200 font-mono font-semibold">12:00 PM & 06:30 PM EDT</span></div>
-              <div class="flex justify-between"><span>Target Audience:</span><span class="text-slate-200">USA (US Mysteries / Space)</span></div>
-              <div class="flex justify-between"><span>Voice Narrator:</span><span class="text-amber-300 font-medium">🎙️ Puck (Gemini TTS)</span></div>
+              <div class="flex justify-between"><span>Daily Slots:</span><span class="text-slate-200 font-mono font-semibold">09:00 AM & 06:30 PM EST</span></div>
+              <div class="flex justify-between"><span>Target Audience:</span><span class="text-slate-200">USA (Dark Mindset & Psychology)</span></div>
+              <div class="flex justify-between"><span>Voice & Style:</span><span class="text-amber-300 font-medium">🎙️ Calm Clone / B&W Noir</span></div>
             </div>
           </div>
 
@@ -382,8 +382,8 @@
 
             <div class="flex items-center gap-1.5 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
               <span class="text-slate-400 font-medium">🇬🇧 English Channel आज का विषय:</span>
-              <span id="today-en-theme-display" class="text-cyan-300 font-bold">Quantum Paradoxes & Simulation Reality</span>
-              <span class="text-[10px] text-amber-400 font-mono ml-1">(Sat: 🛸 US Secrets)</span>
+              <span id="today-en-theme-display" class="text-cyan-300 font-bold">🖤 Dark Mindset + 🧠 Dark Psychology</span>
+              <span class="text-[10px] text-amber-400 font-mono ml-1">(2-Lane B&W Noir)</span>
             </div>
           </div>
         </div>
@@ -463,6 +463,7 @@
           <!-- PUBLISH & DELETE CONTROLS -->
           <div id="publish-controls" class="w-full mt-4 space-y-2 hidden">
             <div id="publish-status-badge" class="text-center"></div>
+            <div id="media-duplicate-alert" class="hidden px-3 py-2 rounded-lg bg-rose-950/60 border border-rose-500/50 text-[11px] text-rose-200 space-y-1"></div>
             <div class="flex items-center gap-2">
               <button id="btn-publish" onclick="publishCurrentVideo()"
                 class="flex-1 px-3 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-lg neon-glow-red">
@@ -498,8 +499,11 @@
                 </summary>
                 <div class="space-y-2 pt-2.5">
                   <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Title</label>
-                    <input type="text" id="publish-custom-title" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan" placeholder="Auto-generated title">
+                    <div class="flex items-center justify-between mb-0.5">
+                      <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Title</label>
+                      <span id="publish-title-counter" class="text-[10px] text-slate-400 font-mono">0 / 100</span>
+                    </div>
+                    <input type="text" id="publish-custom-title" oninput="updateTitleCounter('publish-custom-title', 'publish-title-counter'); scheduleDuplicateCheck('media')" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan" placeholder="Auto-generated title">
                   </div>
                   <div>
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Description (Unique Story & Script)</label>
@@ -509,6 +513,10 @@
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Tags (Comma-separated)</label>
                     <input type="text" id="publish-custom-tags" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan" placeholder="Topic tags">
                   </div>
+                  <label class="inline-flex items-center gap-2 text-[11px] text-amber-300/90 cursor-pointer pt-1">
+                    <input type="checkbox" id="publish-allow-dup" class="w-3.5 h-3.5 rounded bg-slate-950 border-slate-700 text-amber-500">
+                    <span>Override duplicate block (allow re-upload)</span>
+                  </label>
                 </div>
               </details>
             </div>
@@ -614,8 +622,73 @@
           </div>
         </div>
 
-        <!-- VIRAL CHARACTER & SOCIAL VIDEO SOURCING (YouTube / Instagram / Facebook) -->
-        <div class="p-3.5 rounded-xl bg-gradient-to-r from-red-950/40 via-purple-950/30 to-slate-900 border border-red-500/30 space-y-2.5">
+        <!-- ENGLISH ONLY: DARK MINDSET LINK-TO-REPLICA & CUSTOM VOICEOVER STUDIO PANEL -->
+        <div id="english-noir-studio-panel" class="hidden space-y-3">
+          <div class="p-4 rounded-xl bg-gradient-to-r from-slate-950 via-zinc-900 to-slate-950 border border-amber-500/40 space-y-3 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-black uppercase">CosmoChronicle Noir Mode</span>
+                <span class="text-xs font-bold text-white flex items-center gap-1.5">
+                  <i class="fa-solid fa-link text-amber-400"></i> Link-to-Replica (YouTube Shorts / IG Reel / FB Reel)
+                </span>
+              </div>
+              <span class="text-[10px] text-emerald-400 font-semibold">✅ Cinema QA + 9:16 Face Crop + B&W Noir</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="text" id="director-replica-url" oninput="scheduleDuplicateCheck('studio')" placeholder="YouTube Shorts, Instagram Reel, ya Facebook Reel link paste karo (copyright-safe Dark Mindset Replica banane ke liye)..." class="flex-1 glass bg-black/80 px-3.5 py-2.5 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400">
+              <select id="director-noir-character" class="bg-black/80 border border-slate-700 text-amber-300 text-xs font-bold px-3 py-2 rounded-lg focus:outline-none focus:border-amber-400">
+                <option value="auto" selected>🎯 Auto-Match Link Character</option>
+                <option value="joker_heath">🃏 Heath Ledger Joker (Dark Knight)</option>
+                <option value="joker_joaquin">🤡 Joaquin Phoenix Joker (Arthur Fleck)</option>
+                <option value="bateman">🎩 Patrick Bateman (Calm Suit)</option>
+                <option value="shelby">🥃 Thomas Shelby (Stoic)</option>
+                <option value="dark_mindset">🌑 Mixed Noir Cinema + B-Roll</option>
+              </select>
+              <button type="button" onclick="createReplicaShortNow()" id="btn-create-replica-short" class="px-4 py-2.5 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-black transition flex items-center justify-center gap-1.5 shadow-lg shrink-0">
+                <i class="fa-solid fa-clapperboard"></i> 🔗 Create Replica Short
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+              <label class="inline-flex items-center gap-2 text-amber-300 font-semibold cursor-pointer">
+                <input type="checkbox" id="director-replica-revoice" checked class="w-3.5 h-3.5 rounded bg-slate-900 border-slate-700 text-amber-500">
+                <span>🎙️ Replace Link Audio with Selected Deep OpenMontage Voice (uncheck to keep link's original voice)</span>
+              </label>
+              <span class="text-[10px] text-slate-400">Clips (B&amp;W Noir), Captions &amp; Dark Piano BGM 100% fresh honge.</span>
+            </div>
+
+            <!-- YouTube Cookies Upload (bot detection bypass) -->
+            <div class="flex flex-wrap items-center gap-2 mt-1 p-2 rounded-lg bg-rose-950/30 border border-rose-500/20">
+              <span class="text-[10px] text-rose-300 flex items-center gap-1 font-semibold"><i class="fa-solid fa-cookie-bite text-amber-400"></i> "Sign in to confirm you're not a bot" error?</span>
+              <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-900/60 border border-amber-500/40 text-[10px] text-amber-300 font-bold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-upload"></i> Upload YouTube Cookies.txt
+                <input type="file" accept=".txt" class="hidden" onchange="uploadYtCookies(this)">
+              </label>
+              <span id="yt-cookies-status" class="text-[10px] text-slate-400"></span>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-gradient-to-r from-cyan-950/40 via-slate-900 to-slate-950 border border-cyan-500/40 space-y-2.5 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-file-audio text-cyan-400"></i> Browse & Use My Own Voiceover (.mp3 / .wav / .m4a)
+              </label>
+              <span id="custom-vo-status-badge" class="text-[10px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">No custom audio selected</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <input type="file" id="director-voiceover-file" accept=".mp3,.wav,.m4a,.aac,.ogg,.webm,audio/*" onchange="uploadCustomVoiceover(this)" class="hidden">
+              <button type="button" onclick="document.getElementById('director-voiceover-file').click()" id="btn-browse-voiceover" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow">
+                <i class="fa-solid fa-folder-open"></i> 📂 Browse Voiceover Audio
+              </button>
+              <button type="button" onclick="clearCustomVoiceover()" id="btn-clear-voiceover" class="hidden px-3 py-2 rounded-lg bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-700/50 text-xs font-bold transition">
+                <i class="fa-solid fa-xmark"></i> Clear
+              </button>
+              <audio id="custom-vo-preview-player" controls class="hidden h-8 flex-1 max-w-xs"></audio>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIRAL CHARACTER & SOCIAL VIDEO SOURCING (Hindi / Hinglish Only) -->
+        <div id="legacy-viral-sourcing-box" class="p-3.5 rounded-xl bg-gradient-to-r from-red-950/40 via-purple-950/30 to-slate-900 border border-red-500/30 space-y-2.5">
           <div class="flex items-center justify-between flex-wrap gap-2">
             <div class="flex items-center gap-2">
               <span class="flex h-2 w-2 rounded-full bg-red-500 animate-ping"></span>
@@ -661,7 +734,7 @@
                 <b>Smart Stock-to-YouTube Fallback:</b> Stock me na mile to YouTube Shorts se safe footage collect karein.
               </label>
             </div>
-            <div class="flex items-center gap-2 bg-amber-950/40 border border-amber-500/30 px-2.5 py-1 rounded-lg">
+            <div id="director-meme-wrapper" class="flex items-center gap-2 bg-amber-950/40 border border-amber-500/30 px-2.5 py-1 rounded-lg">
               <input type="checkbox" id="director-inject-meme" checked class="w-3.5 h-3.5 rounded text-amber-500 bg-slate-900 border-slate-700">
               <label for="director-inject-meme" class="cursor-pointer text-amber-300 font-semibold flex items-center gap-1">
                 😂 <b>Viral Laughing Meme:</b> Punchline par 1.8s meme cut add karein (Akshay/Rajpal)
@@ -697,7 +770,7 @@
             <textarea id="director-script-input" rows="6" oninput="updateScriptStats()" placeholder="Yaha apni kahani, script ya 1-line idea likho (jaise: 'Kailasa temple mystery' ya 'Bhagavad Gita mysterious prophecy') aur upar diye gaye '✨ Write Story' ya '⚡ Enhance Hook' par click karo..." class="w-full glass bg-slate-900/90 p-3.5 rounded-xl border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan font-sans leading-relaxed"></textarea>
             
             <!-- 1-CLICK VIRAL HOOK & OUTRO BOOSTERS -->
-            <div class="flex flex-wrap items-center gap-1.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800">
+            <div id="director-viral-boosters-bar" class="flex flex-wrap items-center gap-1.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800">
               <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mr-1">⚡ Viral Boosters:</span>
               <button type="button" onclick="injectHookTemplate('shock')" class="px-2.5 py-1 rounded bg-purple-950/70 hover:bg-purple-900 border border-purple-600/40 text-[11px] text-purple-300 font-medium transition flex items-center gap-1" title="Injects a 3-second attention-grabbing shock hook at start">
                 🚨 +3s Shock Hook
@@ -716,9 +789,30 @@
               </button>
             </div>
 
+            <!-- DYNAMIC MOOD VOICE TAGS & LIVE BEAT PREVIEW BAR -->
+            <div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mr-1">🎭 Voice Cues:</span>
+                  <button type="button" onclick="applyVoiceCueTag('high')" class="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-[10px] text-rose-200 font-semibold transition" title="Selected text (or new line) को High / Punchy अंदाज़ में बोलें">🔥 [high]</button>
+                  <button type="button" onclick="applyVoiceCueTag('whisper')" class="px-2 py-0.5 rounded bg-indigo-950/70 hover:bg-indigo-900 border border-indigo-500/40 text-[10px] text-indigo-200 font-semibold transition" title="Selected text (or new line) को धीमा / Whisper / Silent अंदाज़ में बोलें">🤫 [whisper]</button>
+                  <button type="button" onclick="applyVoiceCueTag('normal')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600/50 text-[10px] text-slate-200 font-semibold transition" title="Normal storytelling tone">🎙️ [normal]</button>
+                  <button type="button" onclick="insertPauseTag('0.6')" class="px-2 py-0.5 rounded bg-amber-950/70 hover:bg-amber-900 border border-amber-500/40 text-[10px] text-amber-200 font-semibold transition" title="Cursor par 0.6s dramatic silence pause daalein">⏸ +0.6s Pause</button>
+                </div>
+                <button type="button" onclick="analyzeScriptVoiceBeats()" class="px-2.5 py-0.5 rounded bg-brand-cyan/15 hover:bg-brand-cyan/30 border border-brand-cyan/40 text-[10px] text-brand-cyan font-bold transition">
+                  👁️ Preview Mood Map
+                </button>
+              </div>
+              <div id="studio-beats-preview" class="hidden flex flex-wrap items-center gap-1.5 pt-1 text-[10px]"></div>
+            </div>
+
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1 font-semibold">Video Title (Click-Worthy & Viral)</label>
-              <input type="text" id="director-video-title" placeholder="e.g. Kailasa Temple Ka Khaufnak Sach! 😱 #Shorts" class="w-full glass bg-slate-900 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan font-medium">
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-[11px] text-slate-400 font-semibold">Video Title (Click-Worthy &amp; Viral)</label>
+                <span id="director-video-title-counter" class="text-[10px] text-slate-400 font-mono">0 / 100</span>
+              </div>
+              <input type="text" id="director-video-title" oninput="updateTitleCounter('director-video-title', 'director-video-title-counter'); scheduleDuplicateCheck('studio')" placeholder="e.g. Kailasa Temple Ka Khaufnak Sach! 😱 #Shorts" class="w-full glass bg-slate-900 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan font-medium">
+              <div id="director-duplicate-alert" class="hidden mt-2 px-3 py-2 rounded-lg bg-rose-950/60 border border-rose-500/50 text-[11px] text-rose-200 space-y-1"></div>
             </div>
           </div>
 
@@ -771,13 +865,37 @@
               </div>
             </div>
             
-            <select id="director-select-voice" class="w-full glass bg-slate-900 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan">
-              <optgroup label="🌟 OPENMONTAGE GEMINI 3.8 FLASH TTS (ULTRA-REALISTIC HUMAN VOICES)">
-                <option value="Charon" selected>🎙️ Charon — Deep, Epic, Ultra-Realistic Human Voice ⭐ #1 RECOMMENDED</option>
-                <option value="Puck">🎙️ Puck — Energetic, Youthful & Engaging Viral Narrator</option>
+            <select id="director-select-voice" onchange="syncNoirVoiceCardsFromSelect()" class="w-full glass bg-slate-900 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan">
+              <optgroup label="🃏 CLONED CHARACTER VOICES (EN & HI)">
+                <option value="joker_clone">🃏 Joker Clone — Deep Theatrical Raspy (English &amp; Hindi) 🔥 CLONED</option>
+                <option value="joker_clone_intense">🃏 Joker Clone (Intense) — Dramatic Villain (English &amp; Hindi)</option>
+              </optgroup>
+              <optgroup label="✨ OPENMONTAGE ELEVENLABS ULTRA-REALISTIC (EN & HI)">
+                <option value="el_brian">✨ Brian — Deep Cinematic Documentary Narrator ⭐ #1</option>
+                <option value="el_george">✨ George — Warm British Storyteller</option>
+                <option value="el_callum">✨ Callum — Hoarse Husky Thriller</option>
+                <option value="el_adam">✨ Adam — Dominant Deep Viral Shorts Legend</option>
+                <option value="el_daniel">✨ Daniel — Authoritative British Broadcast</option>
+                <option value="el_bill">✨ Bill — Wise Trustworthy Documentary</option>
+                <option value="el_matilda">✨ Matilda — Warm Storytelling Female</option>
+                <option value="el_alice">✨ Alice — Confident British News Female</option>
+              </optgroup>
+              <optgroup label="🌟 OPENMONTAGE GEMINI 3.1 / 3.8 STUDIO VOICES">
+                <option value="Enceladus">🌟 Enceladus — Breathy Clear Documentary Studio (Clean EN/HI)</option>
+                <option value="Rasalgethi">🌟 Rasalgethi — Informative Crisp Narrator (Clean EN/HI)</option>
+                <option value="Sadachbia">🌟 Sadachbia — Lively Crisp Female Host (Clean EN/HI)</option>
+                <option value="Sadaltager">🌟 Sadaltager — Knowledgeable Clean Voice (Clean EN/HI)</option>
+                <option value="Algenib" selected>🎙️ Algenib — Gravelly, Deep &amp; Hard-Hitting Noir ⭐ #1 DEEP</option>
+                <option value="Charon">🎙️ Charon — Deep, Epic, Ultra-Realistic Baritone ⭐ CLASSIC</option>
+                <option value="Orus">🎙️ Orus — Rich, Deep Documentary Authority</option>
+                <option value="Fenrir">🎙️ Fenrir — Authoritative, Dark &amp; Mysterious Male</option>
+                <option value="Alnilam">🎙️ Alnilam — Commanding Lower-Mid Stoic Voice</option>
+                <option value="Algieba">🎙️ Algieba — Smooth, Relaxed Low-Pitch Baritone</option>
+                <option value="Schedar">🎙️ Schedar — Measured Cold-Truth Narrator</option>
+                <option value="voicestudio_cosmochro">🖤 CosmoChronicle Calm Clone (Reference Fallback)</option>
+                <option value="Puck">🎙️ Puck — Energetic, Youthful &amp; Engaging Viral Narrator</option>
                 <option value="Aoede">🎙️ Aoede — Rich, Cinematic Female Narrator</option>
                 <option value="Kore">🎙️ Kore — Soothing, Elegant Storyteller Female</option>
-                <option value="Fenrir">🎙️ Fenrir — Authoritative, Intense & Mysterious Male</option>
               </optgroup>
               <option value="auto">🤖 Auto — Subject + Language Matched Voice</option>
                             <optgroup label="🚀 VOICESTUDIO LOCAL AI (100% OFFLINE & ZERO-COST)">
@@ -794,15 +912,15 @@
                 <option value="hi_calm_female">🎙️ Calm Female Hindi (Science, Space & Storytelling)</option>
                 <option value="hi_cinematic_female">🎙️ Cinematic Female Hindi (Emotional & Mysterious Stories)</option>
               </optgroup>
-              <optgroup label="🇺🇸🇬🇧 ENGLISH VOICES — SPACE / MYSTERY / SCIENCE">
-                <option value="en_deep_cinematic_male">🎙️ Deep Cinematic American Male (Space Shorts, Universe, Black Holes) ⭐ BEST</option>
-                <option value="en_deep_british_male">🎙️ Deep British Male (Premium Space Documentary)</option>
-                <option value="en_calm_british_male">🎙️ Calm British Male (Science, Astronomy, Universe)</option>
-                <option value="en_cinematic_narrator">🎙️ Cinematic Male Narrator (Mystery, Aliens, Time Travel)</option>
-                <option value="en_deep_warm_male">🎙️ Deep Warm Male (Black Holes, Cosmic Events, Deep Space)</option>
-                <option value="en_authoritative_male">🎙️ Authoritative Male (Scientific Facts & Educational Content)</option>
-                <option value="en_calm_female">🎙️ Calm Female (Space & Science Storytelling)</option>
-                <option value="en_cinematic_female">🎙️ Cinematic Female (Mystery & Emotional Stories)</option>
+              <optgroup id="director-en-legacy-voices" label="🇺🇸 ENGLISH — NOIR & NARRATION">
+                <option value="en_deep_cinematic_male">🎙️ Deep Cinematic American Male (Calm & Deep) ⭐ BEST</option>
+                <option value="en_deep_british_male">🎙️ Deep British Male (Stoic Narrator)</option>
+                <option value="en_calm_british_male">🎙️ Calm British Male (Mindset & Philosophy)</option>
+                <option value="en_cinematic_narrator">🎙️ Cinematic Male Narrator</option>
+                <option value="en_deep_warm_male">🎙️ Deep Warm Male</option>
+                <option value="en_authoritative_male">🎙️ Authoritative Male</option>
+                <option value="en_calm_female">🎙️ Calm Female</option>
+                <option value="en_cinematic_female">🎙️ Cinematic Female</option>
               </optgroup>
               <optgroup label="✨ CLASSIC / LEGACY">
                 <option value="akashvani">🎙️ आकाशवाणी (Cosmic Echo Devavani - Divine Echo)</option>
@@ -811,13 +929,84 @@
               </optgroup>
             </select>
 
-            <!-- Voice Speed Slider (Default 1.05x for Energetic Delivery) -->
+            <!-- Voice Speed Slider (Default 0.90x for Calm Cinematic Delivery) -->
             <div class="pt-1">
               <div class="flex items-center justify-between text-xs mb-1">
                 <span class="text-slate-400">Voice Delivery Speed:</span>
-                <span id="val-voice-speed" class="font-bold text-brand-cyan">1.05x (Energetic & Engaging)</span>
+                <span id="val-voice-speed" class="font-bold text-brand-cyan">0.90x (Calm & Clear)</span>
               </div>
-              <input type="range" id="slider-voice-speed" min="0.85" max="1.25" step="0.01" value="1.05" oninput="document.getElementById('val-voice-speed').textContent = this.value + 'x' + (this.value < 1.0 ? ' (Slow / Dramatic)' : (this.value <= 1.10 ? ' (Energetic & Engaging)' : ' (Fast / Viral Shorts)'))" class="w-full accent-brand-cyan cursor-pointer">
+              <input type="range" id="slider-voice-speed" min="0.80" max="1.25" step="0.01" value="0.90" oninput="document.getElementById('val-voice-speed').textContent = this.value + 'x' + (this.value < 1.0 ? ' (Calm & Clear)' : (this.value <= 1.10 ? ' (Energetic & Engaging)' : ' (Fast / Viral Shorts)'))" class="w-full accent-brand-cyan cursor-pointer">
+            </div>
+
+            <!-- Voice Echo / Reverb Slider -->
+            <div class="pt-1">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-slate-400">🔊 Voice Echo / Reverb:</span>
+                <span id="val-voice-echo" class="font-bold text-purple-400">0% (Dry / No Echo)</span>
+              </div>
+              <input type="range" id="slider-voice-echo" min="0" max="100" step="5" value="0" oninput="const v=parseInt(this.value); document.getElementById('val-voice-echo').textContent = v+'%' + (v===0?' (Dry / No Echo)': v<=20?' (Subtle Reverb)': v<=40?' (Light Echo)': v<=60?' (Medium Reverb)': v<=80?' (Heavy Cathedral)':' (Max Echo 💀)');" class="w-full accent-purple-500 cursor-pointer">
+            </div>
+
+            <!-- Script-Aware Dynamic Delivery Selector -->
+            <div class="pt-1">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-slate-400">🎭 Script Mood Delivery (Auto Silent/Normal/High):</span>
+              </div>
+              <select id="studio-voice-dynamics" onchange="if(document.getElementById('director-script-input').value.trim()) analyzeScriptVoiceBeats();" class="w-full glass bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan cursor-pointer">
+                <option value="off" selected>🎙️ Normal Natural Voice (OpenMontage Continuous Emotion, No High/Low Mix) ⭐</option>
+                <option value="cinematic">🎬 Auto Cinematic (Silent/Whisper ↔ Normal ↔ High Punch)</option>
+                <option value="dramatic">⚡ Dramatic High-Contrast (Longer Pauses + Stronger Peaks)</option>
+              </select>
+            </div>
+
+            <!-- OPENMONTAGE REALISTIC VOICE STUDIO & JOKER CLONER -->
+            <div id="openmontage-voice-studio-deck" class="mt-3 p-3 rounded-xl bg-slate-950/95 border border-purple-500/35 space-y-2.5 shadow-inner">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-bold text-purple-300 flex items-center gap-1.5">
+                  <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+                  <span>OpenMontage Realistic Voice Studio &amp; Joker Cloner</span>
+                </div>
+                <div class="flex items-center gap-1 flex-wrap">
+                  <button type="button" onclick="filterOpenMontageStudioTab('all', this)" class="om-tab-btn px-2 py-0.5 rounded text-[10px] font-bold bg-purple-600 text-white">All</button>
+                  <button type="button" onclick="filterOpenMontageStudioTab('clone', this)" class="om-tab-btn px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-rose-300 hover:bg-rose-950">🃏 Cloned</button>
+                  <button type="button" onclick="filterOpenMontageStudioTab('elevenlabs', this)" class="om-tab-btn px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-emerald-300 hover:bg-emerald-950">✨ ElevenLabs</button>
+                  <button type="button" onclick="filterOpenMontageStudioTab('gemini', this)" class="om-tab-btn px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-cyan-300 hover:bg-cyan-950">🌟 Gemini</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5 text-[10px]">
+                <select id="om-preview-lang" class="bg-slate-900 border border-slate-700 text-slate-200 px-2 py-1 rounded-lg">
+                  <option value="en">🇺🇸 Preview EN</option>
+                  <option value="hi">🇮🇳 Preview HI</option>
+                </select>
+                <select id="om-el-model" title="ElevenLabs Engine" class="bg-slate-900 border border-slate-700 text-emerald-200 px-2 py-1 rounded-lg">
+                  <option value="eleven_multilingual_v2">EL Multilingual v2 (Crisp + Sync)</option>
+                  <option value="eleven_v3">EL v3 (Ultra Expressive)</option>
+                </select>
+                <select id="om-eq-mode" title="Voice Tone Filter" class="bg-slate-900 border border-slate-700 text-cyan-200 px-2 py-1 rounded-lg">
+                  <option value="clean">🎧 Clean Studio (Natural)</option>
+                  <option value="noir">🖤 Noir Deep Bass EQ</option>
+                </select>
+              </div>
+
+              <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+                <input type="text" id="om-custom-audition-line" placeholder="Apni Hindi ya English line likhein — select voice me compare karein..." class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-purple-400">
+                <button type="button" id="om-btn-custom-audition" onclick="auditionOpenMontageCustomLine()" class="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-rose-600 hover:from-purple-500 hover:to-rose-500 text-white text-[10px] font-bold shrink-0 shadow">
+                  🎙️ Hear Line
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 p-2 rounded-lg bg-slate-900/70 border border-rose-500/25">
+                <input type="text" id="om-clone-name" placeholder="Clone name (e.g. Dark Villain)" class="w-40 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-white placeholder-slate-500">
+                <input type="file" id="om-clone-file" accept=".mp3,.wav,.m4a,.aac,.ogg,.flac,.webm,audio/*" onchange="uploadNewCloneVoice(this)" class="hidden">
+                <button type="button" id="om-btn-clone-upload" onclick="document.getElementById('om-clone-file').click()" class="px-2.5 py-1 rounded bg-rose-700 hover:bg-rose-600 text-white text-[10px] font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-dna"></i> 🧬 Upload &amp; Clone Audio (Auto BGM Strip)
+                </button>
+                <span id="om-studio-status" class="text-[10px] text-slate-400 ml-auto truncate">Click ▶ to audition realistic voices</span>
+              </div>
+
+              <div id="om-voice-studio-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-60 overflow-y-auto pr-1"></div>
+              <audio id="om-studio-audio-player" controls class="hidden w-full h-8"></audio>
             </div>
 
             <!-- VoiceStudio Status & Live Health Card -->
@@ -855,6 +1044,7 @@
             </div>
             
             <select id="director-select-bgm" class="w-full glass bg-slate-900 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan">
+              <option value="noir_piano">🎹 Dark Piano (Noir Emotional — CosmoChronicle Default)</option>
               <option value="psychology" selected>🧠 Dark Psychology (Ambient Tension)</option>
               <option value="spiritual">🕉️ Spiritual & Vedic (Deep Meditative Ambience / Flute)</option>
               <option value="space">🌌 Cosmic Space (Deep Ambient Void)</option>
@@ -912,6 +1102,7 @@
               <span class="text-[10px] bg-cyan-500/20 text-cyan-400 px-1.5 py-0.2 rounded border border-cyan-500/30">Pexels/Pixabay</span>
             </label>
             <select id="director-visual-mode" class="w-full glass bg-slate-900 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan">
+              <option value="dark_noir">🖤 Dark Mindset B&amp;W Noir (Cinema Vault + 9:16 Framing QA)</option>
               <option value="multi_cinematic" selected>🎬 Exact-Matched Stock + Smart YouTube Fallback</option>
               <option value="viral_character">🔥 Viral Character & YouTube Shorts (100% Anti-Copyright)</option>
               <option value="hybrid">🌟 Hybrid Mode: Asli Archive Proofs + AI Incident Scenes</option>
@@ -923,7 +1114,7 @@
         </div>
 
         <!-- REAL INCIDENT / HISTORICAL ARCHIVE PROOF MODE -->
-        <div class="p-3.5 rounded-xl bg-amber-950/25 border border-amber-500/30 flex items-start gap-3">
+        <div id="director-real-incident-card" class="p-3.5 rounded-xl bg-amber-950/25 border border-amber-500/30 flex items-start gap-3">
           <input type="checkbox" id="director-real-incident-mode" class="mt-0.5 w-4 h-4 rounded text-amber-500 bg-slate-900 border-slate-700 focus:ring-0 cursor-pointer">
           <div class="flex-1">
             <label for="director-real-incident-mode" class="text-xs font-bold text-amber-300 flex items-center gap-2 cursor-pointer">
@@ -936,7 +1127,7 @@
         </div>
 
         <!-- AUTO VIRAL HOOK & ENGAGEMENT BOOSTER TOGGLE -->
-        <div class="p-3.5 rounded-xl bg-purple-950/25 border border-purple-500/30 flex items-start gap-3">
+        <div id="director-auto-viral-hook-card" class="p-3.5 rounded-xl bg-purple-950/25 border border-purple-500/30 flex items-start gap-3">
           <input type="checkbox" id="director-auto-viral-hook" checked class="mt-0.5 w-4 h-4 rounded text-purple-500 bg-slate-900 border-slate-700 focus:ring-0 cursor-pointer">
           <div class="flex-1">
             <label for="director-auto-viral-hook" class="text-xs font-bold text-purple-300 flex items-center gap-2 cursor-pointer">
@@ -1032,10 +1223,18 @@
           </div>
 
           <!-- YouTube Publish Form -->
-          <div class="lg:col-span-7 glass bg-slate-900/80 p-5 rounded-xl border border-slate-800 space-y-3.5">
+          <div class="lg:col-span-7 lg:sticky lg:top-4 glass bg-slate-900/80 p-5 rounded-xl border border-slate-800 space-y-3.5">
+            <div id="director-autofill-badge" class="hidden px-3 py-1.5 rounded-lg bg-emerald-950/50 border border-emerald-500/40 text-[11px] text-emerald-300 font-semibold flex items-center gap-2">
+              <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
+              <span>Title, Description, Hashtags & Pinned Comment auto-generated — review & click Upload to YouTube!</span>
+            </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">YouTube Title</label>
-              <input type="text" id="director-pub-title" class="w-full glass bg-slate-950 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white font-semibold focus:outline-none focus:border-brand-cyan">
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-semibold text-slate-300">YouTube Title</label>
+                <span id="director-pub-title-counter" class="text-[10px] text-slate-400 font-mono">0 / 100</span>
+              </div>
+              <input type="text" id="director-pub-title" oninput="updateTitleCounter('director-pub-title', 'director-pub-title-counter'); scheduleDuplicateCheck('publish')" class="w-full glass bg-slate-950 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white font-semibold focus:outline-none focus:border-brand-cyan">
+              <div id="director-pub-duplicate-alert" class="hidden mt-2 px-3 py-2 rounded-lg bg-rose-950/60 border border-rose-500/50 text-[11px] text-rose-200 space-y-1"></div>
             </div>
 
             <div>
@@ -1046,14 +1245,14 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Target Channel</label>
-                <select id="director-pub-channel" class="w-full glass bg-slate-950 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan">
+                <select id="director-pub-channel" onchange="scheduleDuplicateCheck('publish')" class="w-full glass bg-slate-950 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan">
                   <option value="english">🇬🇧 English Channel</option>
                   <option value="hindi">🇮🇳 Hindi Channel</option>
                 </select>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Tags (Comma-Separated)</label>
-                <input type="text" id="director-pub-tags" value="#Shorts, #Viral, #Mystery, #HindiStories" class="w-full glass bg-slate-950 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan">
+                <input type="text" id="director-pub-tags" value="#Shorts, #DarkPsychology, #StoicMindset, #Mindset, #ColdTruth" class="w-full glass bg-slate-950 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan">
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Privacy Status</label>
@@ -1070,6 +1269,11 @@
               <textarea id="director-pub-pinned" rows="2" class="w-full glass bg-slate-950 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan"></textarea>
             </div>
 
+            <label class="inline-flex items-center gap-2 text-[11px] text-amber-300/90 cursor-pointer">
+              <input type="checkbox" id="director-pub-allow-dup" class="w-3.5 h-3.5 rounded bg-slate-950 border-slate-700 text-amber-500">
+              <span>Override duplicate block (only if intentionally re-uploading)</span>
+            </label>
+
             <div class="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button onclick="publishDirectorVideoNow()" id="btn-director-publish" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 via-rose-600 to-red-700 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold transition flex items-center justify-center gap-2 shadow-xl">
                 <i class="fa-brands fa-youtube text-base"></i> 🚀 Upload to YouTube
@@ -1078,6 +1282,9 @@
                 <i class="fa-brands fa-facebook text-base"></i> 🚀 Upload to Facebook Reel
               </button>
             </div>
+            <p id="director-publish-platform-hint" class="text-[11px] text-slate-400">
+              👆 <span class="text-rose-300 font-semibold">Upload to YouTube</span> publishes directly to <span class="text-white font-semibold">@cosmochro</span> with your Thumbnail, Title, Description, Hashtags & Pinned Comment. (Facebook Reel is reserved for Hindi videos.)
+            </p>
 
             <div id="director-pub-feedback" class="hidden text-xs text-center py-2 rounded-lg bg-black/40"></div>
           </div>
@@ -1196,7 +1403,12 @@
               <span>🎙️</span> AI Narrator Voice:
             </label>
             <select id="vedic-select-voice" class="w-full glass bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-700 text-xs text-white focus:border-amber-400 focus:outline-none">
-              <option value="Charon">🎙️ Charon (Gemini 3.8 Flash TTS — Deep, Natural Epic Voice) ⭐ VIRAL</option>
+              <option value="Charon">🎙️ Charon (Gemini Flash TTS — Deep, Natural Epic Voice) ⭐ VIRAL</option>
+              <option value="el_brian">✨ Brian — Deep Documentary Narrator (ElevenLabs EN/HI)</option>
+              <option value="el_george">✨ George — Warm Storyteller (ElevenLabs EN/HI)</option>
+              <option value="el_matilda">✨ Matilda — Expressive Female (ElevenLabs EN/HI)</option>
+              <option value="Enceladus">🌟 Enceladus — Clear Studio Documentary (Gemini Clean)</option>
+              <option value="joker_clone">🃏 Joker Clone — Deep Theatrical (EN &amp; HI)</option>
               <option value="akashvani" selected>🎙️ आकाशवाणी (Cosmic Echo Devavani - Divine Echo) ⭐ Default</option>
               <option value="hi_deep_cinematic_male">🎙️ Deep Cinematic Male Hindi (Solemn Baritone) ⭐ Recommended</option>
               <option value="madhur">🎙️ Madhur (Natural Hindi Documentary Narrator)</option>
@@ -1213,6 +1425,28 @@
             </div>
             <input type="range" id="vedic-voice-speed" min="0.80" max="1.10" step="0.02" value="0.90" oninput="document.getElementById('vedic-speed-val').textContent = this.value + 'x'" class="w-full accent-amber-400 cursor-pointer">
             <p class="text-[10px] text-slate-400">0.90x गीता के श्लोकों और गंभीर संवादों के लिए सर्वश्रेष्ठ है।</p>
+          </div>
+
+          <!-- VEDIC VOICE ECHO / REVERB -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <label class="font-semibold text-slate-300">🔊 Voice Echo / Reverb:</label>
+              <span id="vedic-echo-val" class="text-purple-400 font-mono font-bold">0% (Dry)</span>
+            </div>
+            <input type="range" id="vedic-voice-echo" min="0" max="100" step="5" value="0" oninput="const v=parseInt(this.value); document.getElementById('vedic-echo-val').textContent = v+'%' + (v===0?' (Dry)': v<=30?' (Subtle)': v<=60?' (Medium)': ' (Deep)');" class="w-full accent-purple-500 cursor-pointer">
+            <p class="text-[10px] text-slate-400">वैदिक मंत्रों के लिए 30-50% Echo गूंज उत्तम है।</p>
+          </div>
+
+          <!-- VEDIC DYNAMIC DELIVERY -->
+          <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+              <span>🎭</span> Script Mood Delivery (कब शांत, कब हाई):
+            </label>
+            <select id="vedic-voice-dynamics" class="w-full glass bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-700 text-xs text-white focus:border-amber-400 focus:outline-none">
+              <option value="cinematic" selected>🎬 Auto Cinematic (Whisper ↔ Normal ↔ High) ⭐</option>
+              <option value="dramatic">⚡ Dramatic High-Contrast (Deep Pauses)</option>
+              <option value="off">➖ Off / Flat (Single Tone)</option>
+            </select>
           </div>
 
           <!-- AUDITION VOICE BUTTON & PLAYER -->
@@ -2230,6 +2464,15 @@
         const bgmSelect = document.getElementById(`slot-bgm-${slot.id}`);
         if (bgmSelect) slot.bgm = bgmSelect.value;
 
+        const echoSelect = document.getElementById(`slot-echo-${slot.id}`);
+        if (echoSelect) slot.voice_echo = parseInt(echoSelect.value, 10) || 0;
+
+        const dynSelect = document.getElementById(`slot-dynamics-${slot.id}`);
+        if (dynSelect) slot.voice_dynamics = dynSelect.value;
+
+        const speedSelect = document.getElementById(`slot-speed-${slot.id}`);
+        if (speedSelect) slot.voice_speed = parseFloat(speedSelect.value) || 0.90;
+
         const fmtSelect = document.getElementById(`slot-format-${slot.id}`);
         if (fmtSelect) slot.format = fmtSelect.value;
       });
@@ -2373,7 +2616,7 @@
         const isHindi = (slot.language || 'Hindi').toLowerCase() === 'hindi' || slot.language === 'hi';
         const isLong = (slot.format === 'landscape_long');
         const isFbPost = (slot.format === 'fb_post' || slot.channel === 'facebook' || slot.id === 'slot_fb_post');
-        const defaultVoice = 'Charon';
+        const defaultVoice = isHindi ? 'Charon' : 'Algenib';
         const slotVoice = (slot.voice || defaultVoice).toLowerCase();
         const slotBgm = (slot.bgm || 'auto').toLowerCase();
         const slotChannel = (slot.channel || (isFbPost ? 'facebook' : (isHindi ? 'hindi' : 'english'))).toLowerCase();
@@ -2387,9 +2630,7 @@
               ? 'अनोखे जानवरों के गुप्त रहस्य (Animal Secrets 🐾)' 
               : (currentSlotsConfig.today_niches?.hindi?.name || 'क्वांटम दुनिया व सिमुलेशन बग्स');
           } else {
-            todayResolvedNiche = (todayDay === 'Saturday') 
-              ? 'Declassified US Secrets & Conspiracies 🛸' 
-              : (currentSlotsConfig.today_niches?.english?.name || 'Quantum Paradoxes & Simulation Reality');
+            todayResolvedNiche = currentSlotsConfig.today_niches?.english?.name || '🖤 Dark Mindset + 🧠 Dark Psychology';
           }
         }
         const todayTopic = slot.today_topic || '';
@@ -2459,57 +2700,114 @@
               </select>
             </div>
 
-            <!-- Voice Selection (Col 2) with Play Preview Button -->
-            <div class="lg:col-span-2 flex items-center gap-1.5 min-w-0">
+            <!-- Voice Selection (Col 2) with Full-Width Dropdown + Play Preview & Echo/Dynamics Row -->
+            <div class="lg:col-span-2 flex flex-col gap-1 min-w-0">
               ${isFbPost ? `
                 <div class="w-full bg-slate-950/80 border border-blue-500/30 text-blue-300 text-xs px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 truncate font-medium" title="Facebook Image Post — Visual Infographic (No audio narration)">
                   <i class="fa-solid fa-image text-blue-400 text-xs"></i> 1080x1080 Card Post
                 </div>
               ` : `
-                <select id="slot-voice-${slot.id}" onchange="updateSlotField('${slot.id}', 'voice', this.value); markSlotsUnsaved();" 
-                  class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs px-2 py-1.5 rounded-lg focus:outline-none focus:border-brand-cyan cursor-pointer truncate">
-                  <option value="auto" ${slotVoice === 'auto' ? 'selected' : ''}>🤖 Auto — Subject + Language Matched</option>
-                  <optgroup label="🌟 OPENMONTAGE GEMINI 3.8 FLASH TTS (ULTRA-REALISTIC)">
-                    <option value="Charon" ${(slotVoice === 'charon' || slotVoice === 'auto' || !slotVoice) ? 'selected' : ''}>🎙️ Charon — Deep, Epic Human Voice ⭐ #1 RECOMMENDED</option>
-                    <option value="Puck" ${slotVoice === 'puck' ? 'selected' : ''}>🎙️ Puck — Energetic Viral Narrator</option>
-                    <option value="Aoede" ${slotVoice === 'aoede' ? 'selected' : ''}>🎙️ Aoede — Rich Cinematic Female</option>
-                    <option value="Kore" ${slotVoice === 'kore' ? 'selected' : ''}>🎙️ Kore — Soothing Storyteller Female</option>
-                    <option value="Fenrir" ${slotVoice === 'fenrir' ? 'selected' : ''}>🎙️ Fenrir — Intense & Mysterious Male</option>
-                  </optgroup>
-                  <optgroup label="🇮🇳 HINDI VOICES — SPACE / MYSTERY / SCIENCE">
-                    <option value="hi_astro_vibes_male" ${slotVoice === 'hi_astro_vibes_male' ? 'selected' : ''}>🎙️ Astro Vibes Male Hindi (Space & Science Facts) ⭐ DEFAULT</option>
-                    <option value="hi_deep_cinematic_male" ${slotVoice === 'hi_deep_cinematic_male' ? 'selected' : ''}>🎙️ Deep Cinematic Male Hindi (Space, Universe, Black Holes) ⭐ BEST</option>
-                    <option value="hi_calm_male" ${slotVoice === 'hi_calm_male' ? 'selected' : ''}>🎙️ Calm Male Hindi (Science Explanations, Astronomy)</option>
-                    <option value="hi_cinematic_male" ${slotVoice === 'hi_cinematic_male' ? 'selected' : ''}>🎙️ Cinematic Male Hindi (Mystery, रहस्य, Unsolved Stories)</option>
-                    <option value="hi_authoritative_male" ${slotVoice === 'hi_authoritative_male' ? 'selected' : ''}>🎙️ Authoritative Male Hindi (History, Educational)</option>
-                    <option value="hi_young_male" ${slotVoice === 'hi_young_male' ? 'selected' : ''}>🎙️ Young Male Hindi (YouTube Shorts, Fast Facts)</option>
-                    <option value="hi_deep_female" ${slotVoice === 'hi_deep_female' ? 'selected' : ''}>🎙️ Deep Female Hindi (Mystery, Paranormal)</option>
-                    <option value="hi_calm_female" ${slotVoice === 'hi_calm_female' ? 'selected' : ''}>🎙️ Calm Female Hindi (Science, Space & Storytelling)</option>
-                    <option value="hi_cinematic_female" ${slotVoice === 'hi_cinematic_female' ? 'selected' : ''}>🎙️ Cinematic Female Hindi (Emotional & Mysterious)</option>
-                  </optgroup>
-                  <optgroup label="🇺🇸🇬🇧 ENGLISH VOICES — SPACE / MYSTERY / SCIENCE">
-                    <option value="en_deep_cinematic_male" ${slotVoice === 'en_deep_cinematic_male' ? 'selected' : ''}>🎙️ Deep Cinematic American Male (Space Shorts, Universe) ⭐ BEST</option>
-                    <option value="en_deep_british_male" ${slotVoice === 'en_deep_british_male' ? 'selected' : ''}>🎙️ Deep British Male (Premium Space Documentary)</option>
-                    <option value="en_calm_british_male" ${slotVoice === 'en_calm_british_male' ? 'selected' : ''}>🎙️ Calm British Male (Science, Astronomy)</option>
-                    <option value="en_cinematic_narrator" ${slotVoice === 'en_cinematic_narrator' ? 'selected' : ''}>🎙️ Cinematic Male Narrator (Mystery, Aliens)</option>
-                    <option value="en_deep_warm_male" ${slotVoice === 'en_deep_warm_male' ? 'selected' : ''}>🎙️ Deep Warm Male (Cosmic Events, Deep Space)</option>
-                    <option value="en_authoritative_male" ${slotVoice === 'en_authoritative_male' ? 'selected' : ''}>🎙️ Authoritative Male (Scientific Facts)</option>
-                    <option value="en_calm_female" ${slotVoice === 'en_calm_female' ? 'selected' : ''}>🎙️ Calm Female (Space & Science Storytelling)</option>
-                    <option value="en_cinematic_female" ${slotVoice === 'en_cinematic_female' ? 'selected' : ''}>🎙️ Cinematic Female (Mystery & Emotional)</option>
-                  </optgroup>
-                  <optgroup label="✨ CLASSIC / LEGACY">
-                    <option value="akashvani" ${slotVoice === 'akashvani' ? 'selected' : ''}>🎙️ आकाशवाणी (Cosmic Echo Devavani)</option>
-                    <option value="madhur" ${slotVoice === 'madhur' ? 'selected' : ''}>🎙️ Madhur (Natural Hindi Documentary)</option>
-                    <option value="adam" ${slotVoice === 'adam' ? 'selected' : ''}>🎙️ Adam (US Male Cinematic #1 Viral)</option>
-                    <option value="swara" ${slotVoice === 'swara' ? 'selected' : ''}>🎙️ Swara (Hindi Female)</option>
-                    <option value="christopher" ${slotVoice === 'christopher' ? 'selected' : ''}>🎙️ Christopher (Deep US Male)</option>
-                    <option value="guy" ${slotVoice === 'guy' ? 'selected' : ''}>🎙️ Guy (Conversational Storyteller)</option>
-                  </optgroup>
-                </select>
-                <button type="button" onclick="playSlotVoicePreview('${slot.id}')" title="Play Voice Preview" 
-                  class="p-1.5 rounded-lg bg-slate-950 hover:bg-cyan-950 text-cyan-400 border border-slate-800 hover:border-cyan-500/50 transition shrink-0">
-                  <i id="v-icon-${slot.id}" class="fa-solid fa-volume-high text-xs"></i>
-                </button>
+                <div class="flex items-center gap-1.5 min-w-0 w-full">
+                  <select id="slot-voice-${slot.id}" onchange="updateSlotField('${slot.id}', 'voice', this.value); markSlotsUnsaved();" 
+                    class="flex-1 min-w-0 w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs px-2 py-1.5 rounded-lg focus:outline-none focus:border-brand-cyan cursor-pointer truncate">
+                    <option value="auto" ${slotVoice === 'auto' ? 'selected' : ''}>🤖 Auto — Subject + Language Matched</option>
+                    <optgroup label="🌟 OPENMONTAGE GEMINI 3.1 / 3.8 STUDIO VOICES">
+                      <option value="Algenib" ${slotVoice === 'algenib' ? 'selected' : ''}>🎙️ Algenib — Gravelly, Deep &amp; Hard-Hitting Noir ⭐ #1 DEEP</option>
+                      <option value="Charon" ${(slotVoice === 'charon' || !slotVoice) ? 'selected' : ''}>🎙️ Charon — Deep, Epic Baritone ⭐ CLASSIC</option>
+                      <option value="Orus" ${slotVoice === 'orus' ? 'selected' : ''}>🎙️ Orus — Rich, Deep Documentary Authority</option>
+                      <option value="Fenrir" ${slotVoice === 'fenrir' ? 'selected' : ''}>🎙️ Fenrir — Authoritative, Dark &amp; Mysterious Male</option>
+                      <option value="Alnilam" ${slotVoice === 'alnilam' ? 'selected' : ''}>🎙️ Alnilam — Commanding Lower-Mid Stoic Voice</option>
+                      <option value="Algieba" ${slotVoice === 'algieba' ? 'selected' : ''}>🎙️ Algieba — Smooth, Relaxed Low-Pitch Baritone</option>
+                      <option value="Schedar" ${slotVoice === 'schedar' ? 'selected' : ''}>🎙️ Schedar — Measured Cold-Truth Narrator</option>
+                      <option value="voicestudio_cosmochro" ${slotVoice === 'voicestudio_cosmochro' || slotVoice === 'cosmochro_calm' ? 'selected' : ''}>🖤 CosmoChronicle Calm Clone (Reference Fallback)</option>
+                      <option value="Puck" ${slotVoice === 'puck' ? 'selected' : ''}>🎙️ Puck — Energetic Viral Narrator</option>
+                      <option value="Aoede" ${slotVoice === 'aoede' ? 'selected' : ''}>🎙️ Aoede — Rich Cinematic Female</option>
+                      <option value="Kore" ${slotVoice === 'kore' ? 'selected' : ''}>🎙️ Kore — Soothing Storyteller Female</option>
+                      <option value="Enceladus" ${slotVoice === 'enceladus' ? 'selected' : ''}>🌟 Enceladus — Breathy Clear Documentary Studio</option>
+                      <option value="Rasalgethi" ${slotVoice === 'rasalgethi' ? 'selected' : ''}>🌟 Rasalgethi — Informative Crisp Narrator</option>
+                      <option value="Sadachbia" ${slotVoice === 'sadachbia' ? 'selected' : ''}>🌟 Sadachbia — Lively Crisp Female Host</option>
+                      <option value="Sadaltager" ${slotVoice === 'sadaltager' ? 'selected' : ''}>🌟 Sadaltager — Knowledgeable Clean Host</option>
+                    </optgroup>
+                    <optgroup label="🃏 CLONED CHARACTER VOICES (EN & HI)">
+                      <option value="joker_clone" ${slotVoice === 'joker_clone' ? 'selected' : ''}>🃏 Joker Clone — Deep Theatrical (EN &amp; HI) 🔥</option>
+                      <option value="joker_clone_intense" ${slotVoice === 'joker_clone_intense' ? 'selected' : ''}>🃏 Joker Clone Intense — Dramatic Villain (EN &amp; HI)</option>
+                      ${(window.CUSTOM_CLONE_VOICES || []).filter(c => c.id && !c.id.startsWith('joker_clone')).map(c => `<option value="${c.id}" ${slotVoice === c.id.toLowerCase() ? 'selected' : ''}>🧬 ${c.name} (Cloned EN &amp; HI)</option>`).join('')}
+                    </optgroup>
+                    <optgroup label="✨ OPENMONTAGE ELEVENLABS ULTRA-REALISTIC (EN & HI)">
+                      <option value="el_brian" ${slotVoice === 'el_brian' ? 'selected' : ''}>✨ Brian — Deep Cinema Narrator (ElevenLabs) ⭐</option>
+                      <option value="el_george" ${slotVoice === 'el_george' ? 'selected' : ''}>✨ George — Warm British Storyteller (ElevenLabs)</option>
+                      <option value="el_callum" ${slotVoice === 'el_callum' ? 'selected' : ''}>✨ Callum — Hoarse Husky Thriller (ElevenLabs)</option>
+                      <option value="el_adam" ${slotVoice === 'el_adam' ? 'selected' : ''}>✨ Adam — Dominant Viral Shorts (ElevenLabs)</option>
+                      <option value="el_daniel" ${slotVoice === 'el_daniel' ? 'selected' : ''}>✨ Daniel — Authoritative British Broadcast (ElevenLabs)</option>
+                      <option value="el_bill" ${slotVoice === 'el_bill' ? 'selected' : ''}>✨ Bill — Wise Documentary (ElevenLabs)</option>
+                      <option value="el_matilda" ${slotVoice === 'el_matilda' ? 'selected' : ''}>✨ Matilda — Warm Storytelling Female (ElevenLabs)</option>
+                      <option value="el_alice" ${slotVoice === 'el_alice' ? 'selected' : ''}>✨ Alice — British News Female (ElevenLabs)</option>
+                    </optgroup>
+                    <optgroup label="🇮🇳 HINDI VOICES — SPACE / MYSTERY / SCIENCE">
+                      <option value="hi_astro_vibes_male" ${slotVoice === 'hi_astro_vibes_male' ? 'selected' : ''}>🎙️ Astro Vibes Male Hindi (Space & Science Facts) ⭐ DEFAULT</option>
+                      <option value="hi_deep_cinematic_male" ${slotVoice === 'hi_deep_cinematic_male' ? 'selected' : ''}>🎙️ Deep Cinematic Male Hindi (Space, Universe, Black Holes) ⭐ BEST</option>
+                      <option value="hi_calm_male" ${slotVoice === 'hi_calm_male' ? 'selected' : ''}>🎙️ Calm Male Hindi (Science Explanations, Astronomy)</option>
+                      <option value="hi_cinematic_male" ${slotVoice === 'hi_cinematic_male' ? 'selected' : ''}>🎙️ Cinematic Male Hindi (Mystery, रहस्य, Unsolved Stories)</option>
+                      <option value="hi_authoritative_male" ${slotVoice === 'hi_authoritative_male' ? 'selected' : ''}>🎙️ Authoritative Male Hindi (History, Educational)</option>
+                      <option value="hi_young_male" ${slotVoice === 'hi_young_male' ? 'selected' : ''}>🎙️ Young Male Hindi (YouTube Shorts, Fast Facts)</option>
+                      <option value="hi_deep_female" ${slotVoice === 'hi_deep_female' ? 'selected' : ''}>🎙️ Deep Female Hindi (Mystery, Paranormal)</option>
+                      <option value="hi_calm_female" ${slotVoice === 'hi_calm_female' ? 'selected' : ''}>🎙️ Calm Female Hindi (Science, Space & Storytelling)</option>
+                      <option value="hi_cinematic_female" ${slotVoice === 'hi_cinematic_female' ? 'selected' : ''}>🎙️ Cinematic Female Hindi (Emotional & Mysterious)</option>
+                    </optgroup>
+                    <optgroup label="🇺🇸🇬🇧 ENGLISH VOICES — SPACE / MYSTERY / SCIENCE">
+                      <option value="en_deep_cinematic_male" ${slotVoice === 'en_deep_cinematic_male' ? 'selected' : ''}>🎙️ Deep Cinematic American Male (Space Shorts, Universe) ⭐ BEST</option>
+                      <option value="en_deep_british_male" ${slotVoice === 'en_deep_british_male' ? 'selected' : ''}>🎙️ Deep British Male (Premium Space Documentary)</option>
+                      <option value="en_calm_british_male" ${slotVoice === 'en_calm_british_male' ? 'selected' : ''}>🎙️ Calm British Male (Science, Astronomy)</option>
+                      <option value="en_cinematic_narrator" ${slotVoice === 'en_cinematic_narrator' ? 'selected' : ''}>🎙️ Cinematic Male Narrator (Mystery, Aliens)</option>
+                      <option value="en_deep_warm_male" ${slotVoice === 'en_deep_warm_male' ? 'selected' : ''}>🎙️ Deep Warm Male (Cosmic Events, Deep Space)</option>
+                      <option value="en_authoritative_male" ${slotVoice === 'en_authoritative_male' ? 'selected' : ''}>🎙️ Authoritative Male (Scientific Facts)</option>
+                      <option value="en_calm_female" ${slotVoice === 'en_calm_female' ? 'selected' : ''}>🎙️ Calm Female (Space & Science Storytelling)</option>
+                      <option value="en_cinematic_female" ${slotVoice === 'en_cinematic_female' ? 'selected' : ''}>🎙️ Cinematic Female (Mystery & Emotional)</option>
+                    </optgroup>
+                    <optgroup label="✨ CLASSIC / LEGACY">
+                      <option value="akashvani" ${slotVoice === 'akashvani' ? 'selected' : ''}>🎙️ आकाशवाणी (Cosmic Echo Devavani)</option>
+                      <option value="madhur" ${slotVoice === 'madhur' ? 'selected' : ''}>🎙️ Madhur (Natural Hindi Documentary)</option>
+                      <option value="adam" ${slotVoice === 'adam' ? 'selected' : ''}>🎙️ Adam (US Male Cinematic #1 Viral)</option>
+                      <option value="swara" ${slotVoice === 'swara' ? 'selected' : ''}>🎙️ Swara (Hindi Female)</option>
+                      <option value="christopher" ${slotVoice === 'christopher' ? 'selected' : ''}>🎙️ Christopher (Deep US Male)</option>
+                      <option value="guy" ${slotVoice === 'guy' ? 'selected' : ''}>🎙️ Guy (Conversational Storyteller)</option>
+                    </optgroup>
+                  </select>
+                  <button type="button" onclick="playSlotVoicePreview('${slot.id}')" title="Play Voice Preview" 
+                    class="p-1.5 rounded-lg bg-slate-950 hover:bg-cyan-950 text-cyan-400 border border-slate-800 hover:border-cyan-500/50 transition shrink-0">
+                    <i id="v-icon-${slot.id}" class="fa-solid fa-volume-high text-xs"></i>
+                  </button>
+                </div>
+                <div class="grid grid-cols-3 gap-1 w-full">
+                  <select id="slot-echo-${slot.id}" onchange="updateSlotField('${slot.id}', 'voice_echo', parseInt(this.value)); markSlotsUnsaved();"
+                    title="🔊 Voice Echo / Reverb" 
+                    class="w-full bg-slate-950 border border-slate-800 text-slate-300 text-[10px] px-1.5 py-0.5 rounded-md focus:outline-none focus:border-purple-500 cursor-pointer">
+                    <option value="0" ${(slot.voice_echo || 0) == 0 ? 'selected' : ''}>🔇 Dry</option>
+                    <option value="15" ${(slot.voice_echo || 0) == 15 ? 'selected' : ''}>🔈 Subtle</option>
+                    <option value="30" ${(slot.voice_echo || 0) == 30 ? 'selected' : ''}>🔉 Light</option>
+                    <option value="50" ${(slot.voice_echo || 0) == 50 ? 'selected' : ''}>🔊 Medium</option>
+                    <option value="70" ${(slot.voice_echo || 0) == 70 ? 'selected' : ''}>🔊 Heavy</option>
+                    <option value="100" ${(slot.voice_echo || 0) == 100 ? 'selected' : ''}>💀 Max</option>
+                  </select>
+                  <select id="slot-dynamics-${slot.id}" onchange="updateSlotField('${slot.id}', 'voice_dynamics', this.value); markSlotsUnsaved();"
+                    title="🎙️ Voice Delivery (Normal OpenMontage vs High/Low Mix)" 
+                    class="w-full bg-slate-950 border border-slate-800 text-amber-300 text-[10px] px-1.5 py-0.5 rounded-md focus:outline-none focus:border-amber-500 cursor-pointer">
+                    <option value="off" ${(slot.voice_dynamics || 'off') === 'off' ? 'selected' : ''}>🎙️ Normal</option>
+                    <option value="cinematic" ${slot.voice_dynamics === 'cinematic' ? 'selected' : ''}>🎭 Auto</option>
+                    <option value="dramatic" ${slot.voice_dynamics === 'dramatic' ? 'selected' : ''}>⚡ Drama</option>
+                  </select>
+                  <select id="slot-speed-${slot.id}" onchange="updateSlotField('${slot.id}', 'voice_speed', parseFloat(this.value)); markSlotsUnsaved();"
+                    title="⏱️ Voice Delivery Speed (Default 0.90x)"
+                    class="w-full bg-slate-950 border border-slate-800 text-cyan-300 text-[10px] px-1 py-0.5 rounded-md focus:outline-none focus:border-cyan-500 cursor-pointer">
+                    <option value="0.80" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 0.80) < 0.02 ? 'selected' : ''}>🐢 0.80x</option>
+                    <option value="0.85" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 0.85) < 0.02 ? 'selected' : ''}>0.85x</option>
+                    <option value="0.90" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 0.90) < 0.02 ? 'selected' : ''}>🎯 0.90x</option>
+                    <option value="0.95" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 0.95) < 0.02 ? 'selected' : ''}>0.95x</option>
+                    <option value="1.00" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 1.00) < 0.02 ? 'selected' : ''}>1.00x</option>
+                    <option value="1.05" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 1.05) < 0.02 ? 'selected' : ''}>1.05x</option>
+                    <option value="1.10" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 1.10) < 0.02 ? 'selected' : ''}>1.10x</option>
+                  </select>
+                </div>
               `}
             </div>
 
@@ -2523,6 +2821,7 @@
                 <select id="slot-bgm-${slot.id}" onchange="updateSlotField('${slot.id}', 'bgm', this.value); markSlotsUnsaved();" 
                   class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs px-2 py-1.5 rounded-lg focus:outline-none focus:border-brand-cyan cursor-pointer">
                   <option value="auto" ${slotBgm === 'auto' ? 'selected' : ''}>🎯 Auto (Topic Match)</option>
+                  <option value="noir_piano" ${slotBgm === 'noir_piano' ? 'selected' : ''}>🎹 Noir Dark Piano (Dark Mindset)</option>
                   <option value="spiritual" ${slotBgm === 'spiritual' ? 'selected' : ''}>🕉️ Spiritual & Vedic</option>
                   <option value="psychology" ${slotBgm === 'psychology' ? 'selected' : ''}>🧠 Dark Psychology</option>
                   <option value="space" ${slotBgm === 'space' ? 'selected' : ''}>🌌 Cosmic Space</option>
@@ -2615,15 +2914,35 @@
       playAudioStream(`/api/audio/preview/bgm/${encodeURIComponent(bgm)}`, 'quick-bgm', 'quick-bgm-icon');
     }
 
+    const OPENMONTAGE_SLOT_VOICES = [
+      'joker_clone', 'joker_clone_intense',
+      'el_brian', 'el_george', 'el_callum', 'el_adam', 'el_daniel', 'el_bill', 'el_matilda', 'el_alice',
+      'enceladus', 'rasalgethi', 'sadachbia', 'sadaltager', 'achernar',
+      'algenib', 'charon', 'orus', 'fenrir', 'alnilam', 'algieba', 'schedar',
+      'umbriel', 'achird', 'puck', 'aoede', 'kore',
+      'voicestudio_cosmochro', 'cosmochro_calm', 'voicestudio_local'
+    ];
+
     function playSlotVoicePreview(slotId) {
       const slot = (currentSlotsConfig.slots || []).find(s => s.id === slotId);
-      const isHindi = slot ? ((slot.language || 'Hindi').toLowerCase() === 'hindi' || slot.language === 'hi') : false;
-      const defaultBest = 'Charon';
-      let voice = slot ? (slot.voice || defaultBest) : defaultBest;
+      const langSelect = document.getElementById(`slot-lang-${slotId}`);
+      const langVal = (langSelect ? langSelect.value : (slot ? slot.language : 'Hindi')) || 'Hindi';
+      const isHindi = langVal.toLowerCase() === 'hindi' || langVal.toLowerCase() === 'hi';
+      const langCode = isHindi ? 'hi' : 'en';
+      const defaultBest = isHindi ? 'Charon' : 'Algenib';
+      const voiceSelect = document.getElementById(`slot-voice-${slotId}`);
+      let voice = (voiceSelect ? voiceSelect.value : (slot ? slot.voice : defaultBest)) || defaultBest;
       if (voice === 'auto') {
         voice = defaultBest;
       }
-      playAudioStream(`/api/audio/preview/voice/${encodeURIComponent(voice)}`, `v-${slotId}`, `v-icon-${slotId}`);
+      const echoSelect = document.getElementById(`slot-echo-${slotId}`);
+      const echoVal = echoSelect ? parseInt(echoSelect.value, 10) || 0 : 0;
+      const echoParam = echoVal > 0 ? `&echo=${echoVal}` : '';
+      const dynSelect = document.getElementById(`slot-dynamics-${slotId}`);
+      const dynVal = isHindi ? 'off' : (dynSelect ? dynSelect.value : 'cinematic');
+      const dynParam = (dynVal && dynVal !== 'off') ? `&dynamics=${encodeURIComponent(dynVal)}` : '';
+      const eqMode = ['algenib', 'orus', 'fenrir', 'alnilam', 'algieba', 'schedar'].includes(voice.toLowerCase()) ? 'noir' : 'clean';
+      playAudioStream(`/api/audio/preview/voice/${encodeURIComponent(voice)}?lang=${langCode}${echoParam}${dynParam}&eq=${eqMode}`, `v-${slotId}`, `v-icon-${slotId}`);
     }
 
     function playSlotBgmPreview(slotId) {
@@ -2699,13 +3018,12 @@
           chSelect.value = slot.channel;
         }
 
-        const openMontageVoices = ['charon', 'puck', 'aoede', 'kore', 'fenrir'];
         const vLower = (slot.voice || '').toLowerCase();
-        if (!openMontageVoices.includes(vLower) && slot.voice && slot.voice !== 'auto') {
+        if (!OPENMONTAGE_SLOT_VOICES.includes(vLower) && slot.voice && slot.voice !== 'auto') {
           const hindiVoices = ['madhur', 'swara', 'akashvani', 'hi_deep_cinematic_male', 'hi_calm_male', 'hi_cinematic_male', 'hi_authoritative_male', 'hi_young_male', 'hi_deep_female', 'hi_calm_female', 'hi_cinematic_female'];
           const englishVoices = ['adam', 'christopher', 'guy', 'aria', 'andrew', 'en_deep_cinematic_male', 'en_deep_british_male', 'en_calm_british_male', 'en_cinematic_narrator', 'en_deep_warm_male', 'en_authoritative_male', 'en_calm_female', 'en_cinematic_female'];
           if (isHindi && !hindiVoices.includes(slot.voice)) slot.voice = 'Charon';
-          if (!isHindi && !englishVoices.includes(slot.voice)) slot.voice = 'Charon';
+          if (!isHindi && !englishVoices.includes(slot.voice)) slot.voice = 'Algenib';
         }
 
         const vSelect = document.getElementById(`slot-voice-${id}`);
@@ -2725,12 +3043,11 @@
         const langSelect = document.getElementById(`slot-lang-${id}`);
         if (langSelect) langSelect.value = slot.language;
 
-        const openMontageVoices = ['charon', 'puck', 'aoede', 'kore', 'fenrir'];
         const vLower = (slot.voice || '').toLowerCase();
-        if (!openMontageVoices.includes(vLower) && slot.voice && slot.voice !== 'auto') {
-          slot.voice = 'Charon';
+        if (!OPENMONTAGE_SLOT_VOICES.includes(vLower) && slot.voice && slot.voice !== 'auto') {
+          slot.voice = isHindi ? 'Charon' : 'Algenib';
           const vSelect = document.getElementById(`slot-voice-${id}`);
-          if (vSelect) vSelect.value = 'Charon';
+          if (vSelect) vSelect.value = slot.voice;
         }
         markSlotsUnsaved();
       }
@@ -2794,7 +3111,7 @@
         niche: 'Mysterious Ancient Secrets & Science',
         language: 'Hindi',
         channel: 'hindi',
-        voice: 'hi_deep_cinematic_male',
+        voice: 'Charon',
         bgm: 'auto',
         format: 'short',
         status: 'ready'
@@ -3068,9 +3385,20 @@
           const titleInput = document.getElementById('publish-custom-title');
           const descInput = document.getElementById('publish-custom-desc');
           const tagsInput = document.getElementById('publish-custom-tags');
-          if (titleInput) titleInput.value = data.title || '';
+          if (titleInput) {
+            titleInput.value = data.title || '';
+            updateTitleCounter('publish-custom-title', 'publish-title-counter');
+          }
           if (descInput) descInput.value = data.description || '';
           if (tagsInput) tagsInput.value = (data.tags || []).join(', ');
+          const allowDupChk = document.getElementById('publish-allow-dup');
+          if (allowDupChk) allowDupChk.checked = false;
+          runDuplicatePrecheck({
+            filename: fn,
+            title: data.title || '',
+            script_text: data.description || '',
+            channel: data.detected_channel || channel
+          }, 'media-duplicate-alert');
         }
       } catch (e) {
         console.warn('Failed to preview metadata:', e);
@@ -3080,8 +3408,10 @@
     async function publishCurrentVideo() {
       if (!currentMediaFilename) return alert('No video selected!');
 
+      const allowDup = document.getElementById('publish-allow-dup')?.checked || false;
+
       // Double-check duplicate
-      if (publishTracker[currentMediaFilename]) {
+      if (publishTracker[currentMediaFilename] && !allowDup) {
         return alert('This video is already published to YouTube! URL: ' + publishTracker[currentMediaFilename].url);
       }
 
@@ -3108,14 +3438,16 @@
             description: descVal,
             tags: tagsList,
             privacy: privacy,
-            channel: channel
+            channel: channel,
+            allow_duplicate: allowDup
           })
         });
         const data = await res.json();
 
         if (res.status === 409) {
-          alert('Duplicate! ' + data.detail);
-          btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Already Published';
+          alert('Duplicate blocked! ' + data.detail);
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-brands fa-youtube"></i> To YouTube';
           return;
         }
 
@@ -3499,6 +3831,58 @@
       updateScriptStats();
     }
 
+    window.uploadedVoiceoverPath = null;
+
+    function toggleEnglishNoirUI(isEnglish) {
+      const noirPanel = document.getElementById('english-noir-studio-panel');
+      const legacyBox = document.getElementById('legacy-viral-sourcing-box');
+      const realCard = document.getElementById('director-real-incident-card');
+      const hookCard = document.getElementById('director-auto-viral-hook-card');
+      const boosters = document.getElementById('director-viral-boosters-bar');
+      const scriptInput = document.getElementById('director-script-input');
+      const srcText = document.getElementById('render-sourcing-text');
+      const hintEl = document.getElementById('script-format-hint');
+      const pubTagsEl = document.getElementById('director-pub-tags');
+      const platHintEl = document.getElementById('director-publish-platform-hint');
+
+      if (isEnglish) {
+        if (noirPanel) noirPanel.classList.remove('hidden');
+        if (legacyBox) legacyBox.classList.add('hidden');
+        if (realCard) realCard.classList.add('hidden');
+        if (hookCard) hookCard.classList.add('hidden');
+        if (boosters) boosters.classList.add('hidden');
+        if (platHintEl) platHintEl.classList.remove('hidden');
+        if (pubTagsEl && (!pubTagsEl.value.trim() || pubTagsEl.value.includes('#HindiStories'))) {
+          pubTagsEl.value = '#Shorts, #DarkPsychology, #StoicMindset, #Mindset, #ColdTruth';
+        }
+        if (hintEl) {
+          hintEl.textContent = 'English Dark Mindset Noir: ~25-40s (Exact Link/Custom Voice + B&W Cinema + Dark Piano)';
+        }
+        if (scriptInput) {
+          scriptInput.placeholder = "Optional agar aapne URL Replica ya apna Voiceover .mp3 select kiya hai — warna yaha Dark Mindset monologue likho (e.g. 'They only miss you when you stop reacting')...";
+        }
+        if (srcText) {
+          srcText.textContent = 'Footage Source: Dark Mindset Noir Vault + Smart 9:16 Framing QA';
+        }
+      } else {
+        if (noirPanel) noirPanel.classList.add('hidden');
+        if (legacyBox) legacyBox.classList.remove('hidden');
+        if (realCard) realCard.classList.remove('hidden');
+        if (hookCard) hookCard.classList.remove('hidden');
+        if (boosters) boosters.classList.remove('hidden');
+        if (platHintEl) platHintEl.classList.add('hidden');
+        if (pubTagsEl && (!pubTagsEl.value.trim() || pubTagsEl.value.includes('#DarkPsychology'))) {
+          pubTagsEl.value = '#Shorts, #Viral, #Mystery, #HindiStories';
+        }
+        if (hintEl) {
+          hintEl.textContent = 'Target for Shorts: 125-140 words (~50-57s, <58s Sweet Spot)';
+        }
+        if (scriptInput) {
+          scriptInput.placeholder = "Yaha apni kahani, script ya 1-line idea likho (jaise: 'Kailasa temple mystery' ya 'Bhagavad Gita mysterious prophecy') aur upar diye gaye '✨ Write Story' ya '⚡ Enhance Hook' par click karo...";
+        }
+      }
+    }
+
     function selectStudioLang(lang) {
       studioLanguage = lang;
       const btnHi = document.getElementById('btn-lang-hi');
@@ -3511,19 +3895,39 @@
 
       const pubChSelect = document.getElementById('director-pub-channel');
       const voiceSelect = document.getElementById('director-select-voice');
+      const bgmSelect = document.getElementById('director-select-bgm');
+      const vModeSelect = document.getElementById('director-visual-mode');
+      const subSelect = document.getElementById('director-select-subtitle-style');
+      const speedSlider = document.getElementById('slider-voice-speed');
+      const speedVal = document.getElementById('val-voice-speed');
+      const bgmVolSlider = document.getElementById('slider-bgm-volume');
+      const bgmVolVal = document.getElementById('val-bgm-volume');
 
       if (lang === 'hi' && btnHi) {
         btnHi.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-purple-600 text-white shadow-md';
         if (pubChSelect) pubChSelect.value = 'hindi';
-        if (voiceSelect && (voiceSelect.value.startsWith('en_') || voiceSelect.value === 'auto' || voiceSelect.value === 'hi_astro_vibes_male')) voiceSelect.value = 'Charon';
+        if (voiceSelect && (voiceSelect.value.startsWith('en_') || voiceSelect.value === 'auto' || voiceSelect.value === 'hi_astro_vibes_male' || voiceSelect.value === 'voicestudio_cosmochro')) voiceSelect.value = 'Charon';
+        if (vModeSelect && vModeSelect.value === 'dark_noir') vModeSelect.value = 'multi_cinematic';
+        toggleEnglishNoirUI(false);
       } else if (lang === 'hinglish' && btnHinglish) {
         btnHinglish.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-purple-600 text-white shadow-md';
         if (pubChSelect) pubChSelect.value = 'hindi';
-        if (voiceSelect && (voiceSelect.value.startsWith('en_') || voiceSelect.value === 'auto' || voiceSelect.value === 'hi_astro_vibes_male')) voiceSelect.value = 'Charon';
+        if (voiceSelect && (voiceSelect.value.startsWith('en_') || voiceSelect.value === 'auto' || voiceSelect.value === 'hi_astro_vibes_male' || voiceSelect.value === 'voicestudio_cosmochro')) voiceSelect.value = 'Charon';
+        if (vModeSelect && vModeSelect.value === 'dark_noir') vModeSelect.value = 'multi_cinematic';
+        toggleEnglishNoirUI(false);
       } else if (lang === 'en' && btnEn) {
         btnEn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-purple-600 text-white shadow-md';
         if (pubChSelect) pubChSelect.value = 'english';
-        if (voiceSelect && (voiceSelect.value.startsWith('hi_') || voiceSelect.value === 'auto' || voiceSelect.value === 'Charon')) voiceSelect.value = 'Puck';
+        if (voiceSelect) voiceSelect.value = 'Algenib';
+        if (typeof syncNoirVoiceCardsFromSelect === 'function') syncNoirVoiceCardsFromSelect();
+        if (bgmSelect) bgmSelect.value = 'noir_piano';
+        if (vModeSelect) vModeSelect.value = 'dark_noir';
+        if (subSelect) subSelect.value = 'cinematic';
+        if (speedSlider) speedSlider.value = '0.96';
+        if (speedVal) speedVal.textContent = '0.96x (Calm / Dark Mindset)';
+        if (bgmVolSlider) bgmVolSlider.value = '0.18';
+        if (bgmVolVal) bgmVolVal.textContent = '18% (Noir Piano Mix)';
+        toggleEnglishNoirUI(true);
       }
     }
 
@@ -3755,11 +4159,12 @@
       if (statusText) statusText.textContent = `Searching #1 most-viewed clip for "${val}" & rendering 9:16 Short with original dialogues...`;
       if (statusDiv) statusDiv.scrollIntoView({ behavior: 'smooth' });
 
-      // Title placeholder
+      // Title placeholder (word-boundary safe, never mid-word cut)
       let videoTitle = document.getElementById('director-video-title').value.trim();
       if (!videoTitle) {
-        videoTitle = `${val} 😂 #Shorts`.substring(0, 80);
+        videoTitle = formatShortOrLongTitle(`${val} 😂`, true);
         document.getElementById('director-video-title').value = videoTitle;
+        updateTitleCounter('director-video-title', 'director-video-title-counter');
       }
 
       const isUrl = val.startsWith('http://') || val.startsWith('https://');
@@ -3952,15 +4357,21 @@
 
           if (data.titles && data.titles.length > 0) {
             titleInput.value = data.titles[0];
+            updateTitleCounter('director-video-title', 'director-video-title-counter');
             const titlesBox = document.getElementById('director-suggested-titles');
             titlesBox.innerHTML = '';
             data.titles.forEach(t => {
               const div = document.createElement('div');
               div.className = 'cursor-pointer hover:underline text-[11px] truncate text-brand-cyan';
               div.textContent = '• ' + t;
-              div.onclick = () => { titleInput.value = t; };
+              div.onclick = () => {
+                titleInput.value = t;
+                updateTitleCounter('director-video-title', 'director-video-title-counter');
+                scheduleDuplicateCheck('studio');
+              };
               titlesBox.appendChild(div);
             });
+            scheduleDuplicateCheck('studio');
           }
 
           if (data.pinned_comment) {
@@ -4038,15 +4449,21 @@
 
           if (data.titles && data.titles.length > 0) {
             titleInput.value = data.titles[0];
+            updateTitleCounter('director-video-title', 'director-video-title-counter');
             const titlesBox = document.getElementById('director-suggested-titles');
             titlesBox.innerHTML = '';
             data.titles.forEach(t => {
               const div = document.createElement('div');
               div.className = 'cursor-pointer hover:underline text-[11px] truncate text-brand-cyan';
               div.textContent = '• ' + t;
-              div.onclick = () => { titleInput.value = t; };
+              div.onclick = () => {
+                titleInput.value = t;
+                updateTitleCounter('director-video-title', 'director-video-title-counter');
+                scheduleDuplicateCheck('studio');
+              };
               titlesBox.appendChild(div);
             });
+            scheduleDuplicateCheck('studio');
           }
 
           if (data.pinned_comment) {
@@ -4069,6 +4486,332 @@
       }
     }
 
+    window.OM_VOICE_CATALOG = null;
+    window.CUSTOM_CLONE_VOICES = [];
+    window.OM_ACTIVE_TAB = 'all';
+
+    async function loadOpenMontageVoiceCatalog() {
+      try {
+        const res = await fetch('/api/voice/catalog');
+        const data = await res.json();
+        if (!data || !data.success) return;
+        window.OM_VOICE_CATALOG = data;
+        window.CUSTOM_CLONE_VOICES = data.cloned || [];
+        renderOpenMontageStudioCards(window.OM_ACTIVE_TAB);
+        if (typeof renderSlotsMatrix === 'function' && currentSlotsConfig && Array.isArray(currentSlotsConfig.slots) && currentSlotsConfig.slots.length) {
+          renderSlotsMatrix();
+        }
+      } catch (e) {
+        console.warn('Voice catalog load notice:', e);
+      }
+    }
+
+    function filterOpenMontageStudioTab(tab, btnEl) {
+      window.OM_ACTIVE_TAB = tab || 'all';
+      document.querySelectorAll('#openmontage-voice-studio-deck .om-tab-btn').forEach(b => {
+        b.className = 'om-tab-btn px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 hover:bg-slate-700';
+      });
+      if (btnEl) {
+        btnEl.className = 'om-tab-btn px-2 py-0.5 rounded text-[10px] font-bold bg-purple-600 text-white shadow';
+      }
+      renderOpenMontageStudioCards(window.OM_ACTIVE_TAB);
+    }
+
+    function _omActiveVoiceIdForRender(vid) {
+      const sel = document.getElementById('director-select-voice');
+      const cur = (sel?.value || '').trim();
+      return cur === vid || cur === `el_v3:${vid}` || cur === `el_v2:${vid}`;
+    }
+
+    function selectOpenMontageStudioVoice(voiceId, label) {
+      let targetVoice = voiceId;
+      const elModel = document.getElementById('om-el-model')?.value || 'eleven_multilingual_v2';
+      if (voiceId.startsWith('el_') && !voiceId.startsWith('el_v3:') && !voiceId.startsWith('el_v2:') && elModel === 'eleven_v3') {
+        targetVoice = `el_v3:${voiceId}`;
+      }
+      selectNoirVoice(targetVoice, label || voiceId);
+      const st = document.getElementById('om-studio-status');
+      if (st) st.textContent = `Selected: ${label || targetVoice}`;
+      renderOpenMontageStudioCards(window.OM_ACTIVE_TAB);
+    }
+
+    function playOpenMontageCatalogCard(voiceId, label, btnEl) {
+      selectOpenMontageStudioVoice(voiceId, label);
+      const lang = document.getElementById('om-preview-lang')?.value || 'en';
+      const elModel = document.getElementById('om-el-model')?.value || 'eleven_multilingual_v2';
+      const eqMode = document.getElementById('om-eq-mode')?.value || 'clean';
+      const player = document.getElementById('om-studio-audio-player');
+      const st = document.getElementById('om-studio-status');
+      document.querySelectorAll('#om-voice-studio-grid .om-play-btn').forEach(b => { b.textContent = '▶'; });
+      if (currentAuditionAudio && !currentAuditionAudio.paused) currentAuditionAudio.pause();
+      if (player) {
+        const url = `/api/audio/preview/voice/${encodeURIComponent(voiceId)}?lang=${encodeURIComponent(lang)}&model=${encodeURIComponent(elModel)}&eq=${encodeURIComponent(eqMode)}&t=${Date.now()}`;
+        player.src = url;
+        player.classList.remove('hidden');
+        if (btnEl) btnEl.textContent = '⏳';
+        if (st) st.textContent = `Generating / loading ${label}...`;
+        player.play().then(() => {
+          if (btnEl) btnEl.textContent = '🔊';
+          if (st) st.textContent = `Playing: ${label} (${lang.toUpperCase()})`;
+        }).catch(() => {
+          if (btnEl) btnEl.textContent = '▶';
+          if (st) st.textContent = `Preview failed for ${label}`;
+          showToast(`Voice preview error for ${label}`, true);
+        });
+        player.onended = () => {
+          if (btnEl) btnEl.textContent = '▶';
+        };
+      }
+    }
+
+    async function auditionOpenMontageCustomLine() {
+      const text = (document.getElementById('om-custom-audition-line')?.value || '').trim();
+      if (!text) return showToast('Pehle koi Hindi ya English line likhein!', true);
+      const voiceId = document.getElementById('director-select-voice')?.value || 'joker_clone';
+      const elModel = document.getElementById('om-el-model')?.value || 'eleven_multilingual_v2';
+      const eqMode = document.getElementById('om-eq-mode')?.value || 'clean';
+      const lang = document.getElementById('om-preview-lang')?.value || 'auto';
+      const echoVal = parseInt(document.getElementById('slider-voice-echo')?.value || 0);
+      const btn = document.getElementById('om-btn-custom-audition');
+      const player = document.getElementById('om-studio-audio-player');
+      const st = document.getElementById('om-studio-status');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Synthesizing...'; }
+      if (st) st.textContent = `Synthesizing "${text.slice(0, 32)}..." in ${voiceId}...`;
+      try {
+        const res = await fetch('/api/director/test_voice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            voice_id: voiceId,
+            sample_text: text.slice(0, 420),
+            echo: echoVal,
+            dynamics: 'off',
+            model_id: elModel,
+            eq_mode: eqMode,
+            language: lang,
+          }),
+        });
+        const data = await res.json();
+        if (data.success && data.stream_url && player) {
+          player.src = data.stream_url + '?t=' + Date.now();
+          player.classList.remove('hidden');
+          player.play();
+          if (st) st.textContent = `🔊 Playing your line in ${voiceId}`;
+        } else {
+          showToast(data.detail || 'Custom line audition failed', true);
+        }
+      } catch (err) {
+        showToast('Audition error: ' + err.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🎙️ Hear Line'; }
+      }
+    }
+
+    async function uploadNewCloneVoice(inputEl) {
+      const file = inputEl?.files?.[0];
+      if (!file) return;
+      const nameInput = document.getElementById('om-clone-name');
+      const cloneName = (nameInput?.value || file.name.replace(/\.[^.]+$/, '') || 'Custom Voice').trim();
+      const btn = document.getElementById('om-btn-clone-upload');
+      const st = document.getElementById('om-studio-status');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Stripping BGM & Cloning...'; }
+      if (st) st.textContent = `Isolating clean vocals from ${file.name}...`;
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('name', cloneName);
+        const res = await fetch('/api/voice/clone/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.detail || 'Clone upload failed');
+        showToast(`🧬 Cloned voice '${data.name}' ready in EN & Hindi!`);
+        if (st) st.textContent = `✅ Ready: ${data.name} (${data.voice_id})`;
+        await loadOpenMontageVoiceCatalog();
+        await loadDirectorOptions();
+        selectOpenMontageStudioVoice(data.voice_id, data.name);
+        if (typeof renderSlotsMatrix === 'function') renderSlotsMatrix();
+      } catch (err) {
+        showToast('Clone upload error: ' + err.message, true);
+        if (st) st.textContent = `❌ ${err.message}`;
+      } finally {
+        inputEl.value = '';
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-dna"></i> 🧬 Upload &amp; Clone Audio (Auto BGM Strip)'; }
+      }
+    }
+
+    function renderOpenMontageStudioCards(tab) {
+      const grid = document.getElementById('om-voice-studio-grid');
+      const cat = window.OM_VOICE_CATALOG;
+      if (!grid || !cat) return;
+      const cards = [];
+      const addCard = (id, title, sub, groupTag, borderCls) => {
+        if (tab !== 'all' && tab !== groupTag) return;
+        const active = _omActiveVoiceIdForRender(id);
+        const safeId = _escapeBeatText(id).replace(/'/g, '&#39;');
+        const safeTitle = _escapeBeatText(title).replace(/'/g, '&#39;');
+        cards.push(`
+          <div onclick="selectOpenMontageStudioVoice('${safeId}', '${safeTitle}')"
+            class="cursor-pointer p-2 rounded-lg border ${active ? 'border-amber-400 bg-amber-950/35 shadow' : borderCls + ' bg-slate-900/75 hover:border-purple-400'} flex items-center justify-between gap-2 transition">
+            <div class="min-w-0">
+              <div class="text-[11px] font-bold text-white truncate">${_escapeBeatText(title)} ${active ? '✅' : ''}</div>
+              <div class="text-[10px] text-slate-400 truncate">${_escapeBeatText(sub)}</div>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); playOpenMontageCatalogCard('${safeId}', '${safeTitle}', this)"
+              class="om-play-btn px-2 py-1 rounded bg-purple-700 hover:bg-purple-500 text-white text-[10px] font-bold shrink-0" title="Listen Preview">▶</button>
+          </div>
+        `);
+      };
+      (cat.cloned || []).forEach(c => addCard(c.id, `🃏 ${c.name}`, `${c.badge} • ${c.tone}`, 'clone', 'border-rose-500/40'));
+      (cat.elevenlabs || []).forEach(e => addCard(e.id, `✨ ${e.name} (${e.gender})`, `${e.tone} • ${e.best_for}`, 'elevenlabs', 'border-emerald-500/30'));
+      (cat.gemini || []).forEach(g => addCard(g.id, `🌟 ${g.name} (${g.gender})`, `Gemini Studio • ${g.tone}`, 'gemini', 'border-cyan-500/30'));
+      grid.innerHTML = cards.join('');
+    }
+
+    function syncNoirVoiceCardsFromSelect() {
+      if (typeof renderOpenMontageStudioCards === 'function' && window.OM_VOICE_CATALOG) {
+        renderOpenMontageStudioCards(window.OM_ACTIVE_TAB || 'all');
+      }
+    }
+
+    function selectNoirVoice(voiceId, label) {
+      const sel = document.getElementById('director-select-voice');
+      if (sel) {
+        if (![...sel.options].some(o => o.value === voiceId)) {
+          const opt = document.createElement('option');
+          opt.value = voiceId;
+          opt.textContent = label || voiceId;
+          sel.prepend(opt);
+        }
+        sel.value = voiceId;
+      }
+      const revoiceCb = document.getElementById('director-replica-revoice');
+      if (revoiceCb && !revoiceCb.checked) revoiceCb.checked = true;
+      syncNoirVoiceCardsFromSelect();
+    }
+
+    function _escapeBeatText(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function applyVoiceCueTag(mood) {
+      const ta = document.getElementById('director-script-input');
+      if (!ta) return;
+      const start = ta.selectionStart || 0;
+      const end = ta.selectionEnd || 0;
+      const val = ta.value || '';
+      const selected = val.slice(start, end);
+      const openTag = `[${mood}] `;
+      const closeTag = ` [/${mood}]`;
+      if (selected.trim()) {
+        ta.value = val.slice(0, start) + openTag + selected.trim() + closeTag + val.slice(end);
+        ta.selectionStart = start;
+        ta.selectionEnd = start + openTag.length + selected.trim().length + closeTag.length;
+      } else {
+        const snippet = mood === 'whisper' ? 'Your hidden truth here.' : (mood === 'high' ? 'Powerful punchline here!' : 'Story line here.');
+        const prefix = (start > 0 && val[start - 1] !== '\n' && val[start - 1] !== ' ') ? ' ' : '';
+        const ins = `${prefix}[${mood}] ${snippet} [/${mood}]`;
+        ta.value = val.slice(0, start) + ins + val.slice(end);
+      }
+      ta.focus();
+      updateScriptStats();
+      analyzeScriptVoiceBeats();
+    }
+
+    function insertPauseTag(seconds) {
+      const ta = document.getElementById('director-script-input');
+      if (!ta) return;
+      const start = ta.selectionStart || 0;
+      const val = ta.value || '';
+      const tag = ` [pause:${seconds || '0.6'}] `;
+      ta.value = val.slice(0, start) + tag + val.slice(start);
+      ta.selectionStart = ta.selectionEnd = start + tag.length;
+      ta.focus();
+      updateScriptStats();
+      analyzeScriptVoiceBeats();
+    }
+
+    async function analyzeScriptVoiceBeats() {
+      const ta = document.getElementById('director-script-input');
+      const box = document.getElementById('studio-beats-preview');
+      if (!ta || !box) return;
+      const text = (ta.value || '').trim();
+      const mode = document.getElementById('studio-voice-dynamics')?.value || 'off';
+      if (!text) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      if (mode === 'off') {
+        box.classList.remove('hidden');
+        box.innerHTML = '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">➖ Flat Single-Tone Mode Active</span>';
+        return;
+      }
+      try {
+        const res = await fetch('/api/director/analyze_dynamics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ script_text: text, mode, language: studioLanguage || 'auto' }),
+        });
+        const data = await res.json();
+        if (!data.success || !Array.isArray(data.beats)) return;
+        const badgeStyle = (m) => m === 'high'
+          ? 'bg-rose-950/80 border-rose-500/50 text-rose-200'
+          : (m === 'whisper'
+            ? 'bg-indigo-950/80 border-indigo-500/50 text-indigo-200'
+            : 'bg-slate-800/80 border-slate-600/50 text-slate-200');
+        const badgeLabel = (m) => m === 'high' ? '🔥 HIGH' : (m === 'whisper' ? '🤫 SILENT/WHISPER' : '🎙️ NORMAL');
+        const htmlParts = data.beats.map(b => {
+          const pHtml = b.pause_before > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-500/40 text-amber-300 font-mono">⏸ ${b.pause_before}s</span>` : '';
+          const previewSnippet = _escapeBeatText((b.text || '').split(/\s+/).slice(0, 6).join(' ')) + ((b.text || '').split(/\s+/).length > 6 ? '…' : '');
+          return `${pHtml}<span class="px-2 py-0.5 rounded border ${badgeStyle(b.mood)}" title="${_escapeBeatText(b.text)}"><b>${badgeLabel(b.mood)}:</b> "${previewSnippet}"</span>`;
+        });
+        htmlParts.push(`<button type="button" id="btn-audition-script-moods" onclick="auditionCustomScriptMoods()" class="ml-auto px-2 py-0.5 rounded bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-500/40 text-emerald-200 font-bold transition">🔊 Hear My Script</button>`);
+        box.innerHTML = htmlParts.join('');
+        box.classList.remove('hidden');
+      } catch (e) {
+        console.error('Dynamic beat analyze error:', e);
+      }
+    }
+
+    async function auditionCustomScriptMoods() {
+      const text = (document.getElementById('director-script-input')?.value || '').trim();
+      if (!text) return showToast('Pehle script likho!', true);
+      const btn = document.getElementById('btn-audition-script-moods');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Rendering Voice...';
+      }
+      if (currentAuditionAudio && !currentAuditionAudio.paused) {
+        currentAuditionAudio.pause();
+      }
+      try {
+        const res = await fetch('/api/director/test_voice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            voice_id: document.getElementById('director-select-voice')?.value || 'Algenib',
+            sample_text: text.slice(0, 420),
+            echo: parseInt(document.getElementById('slider-voice-echo')?.value || 0),
+            dynamics: document.getElementById('studio-voice-dynamics')?.value || 'off',
+          }),
+        });
+        const data = await res.json();
+        if (data.success && data.stream_url) {
+          currentAuditionAudio = new Audio(data.stream_url + '?t=' + Date.now());
+          currentAuditionAudio.play();
+          showToast('🎭 Playing script with Silent/Normal/High dynamics!');
+        } else {
+          showToast('Script audition failed', true);
+        }
+      } catch (e) {
+        showToast('Audition error: ' + e.message, true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '🔊 Hear My Script';
+        }
+      }
+    }
+
     function playStudioVoicePreview() {
       const voice = document.getElementById('director-select-voice').value;
       const btn = document.getElementById('btn-studio-voice-play');
@@ -4082,7 +4825,15 @@
       }
 
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i> Loading...';
-      const previewUrl = `/api/audio/preview/voice/${encodeURIComponent(voice)}`;
+      const langParam = document.getElementById('om-preview-lang')?.value || ((studioLanguage === 'hi' || studioLanguage === 'hinglish') ? 'hi' : 'en');
+      const studioEcho = parseInt(document.getElementById('slider-voice-echo')?.value || 0);
+      const echoSuffix = studioEcho > 0 ? `&echo=${studioEcho}` : '';
+      // Skip dynamics for Hindi previews to avoid wasting Gemini TTS daily quota
+      const studioDyn = (langParam === 'hi') ? 'off' : (document.getElementById('studio-voice-dynamics')?.value || 'off');
+      const dynSuffix = (studioDyn && studioDyn !== 'off') ? `&dynamics=${encodeURIComponent(studioDyn)}` : '';
+      const eqMode = document.getElementById('om-eq-mode')?.value || 'clean';
+      const elModel = document.getElementById('om-el-model')?.value || 'eleven_multilingual_v2';
+      const previewUrl = `/api/audio/preview/voice/${encodeURIComponent(voice)}?lang=${encodeURIComponent(langParam)}&model=${encodeURIComponent(elModel)}&eq=${encodeURIComponent(eqMode)}${echoSuffix}${dynSuffix}`;
       
       currentAuditionAudio = new Audio(previewUrl);
       currentAuditionAudio.play().then(() => {
@@ -4136,14 +4887,346 @@
       };
     }
 
+    async function uploadCustomVoiceover(fileInput) {
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const badge = document.getElementById('custom-vo-status-badge');
+      const player = document.getElementById('custom-vo-preview-player');
+      const clearBtn = document.getElementById('btn-clear-voiceover');
+      if (badge) {
+        badge.textContent = 'Uploading & extracting timing...';
+        badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-500/40';
+      }
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await fetch('/api/director/upload_voiceover', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.detail || 'Upload failed');
+        }
+        window.uploadedVoiceoverPath = data.file_path;
+        if (badge) {
+          badge.textContent = `✅ ${data.original_name} (${data.duration_seconds}s)`;
+          badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40 font-bold';
+        }
+        if (player) {
+          player.src = data.stream_url;
+          player.classList.remove('hidden');
+        }
+        if (clearBtn) clearBtn.classList.remove('hidden');
+
+        const scriptInput = document.getElementById('director-script-input');
+        if (scriptInput && !scriptInput.value.trim() && data.transcribed_text) {
+          scriptInput.value = data.transcribed_text;
+          updateScriptStats();
+        }
+        showToast(`🎙️ Custom voiceover uploaded (${data.duration_seconds}s)! Ab Generate dabao.`);
+      } catch (err) {
+        window.uploadedVoiceoverPath = null;
+        if (badge) {
+          badge.textContent = 'Upload failed';
+          badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-500/40';
+        }
+        showToast('Voiceover upload error: ' + err.message, true);
+      }
+    }
+
+    function clearCustomVoiceover() {
+      window.uploadedVoiceoverPath = null;
+      const fi = document.getElementById('director-voiceover-file');
+      const badge = document.getElementById('custom-vo-status-badge');
+      const player = document.getElementById('custom-vo-preview-player');
+      const clearBtn = document.getElementById('btn-clear-voiceover');
+      if (fi) fi.value = '';
+      if (badge) {
+        badge.textContent = 'No custom audio selected';
+        badge.className = 'text-[10px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+      }
+      if (player) {
+        player.pause();
+        player.src = '';
+        player.classList.add('hidden');
+      }
+      if (clearBtn) clearBtn.classList.add('hidden');
+    }
+
+    async function uploadYtCookies(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('yt-cookies-status');
+      statusEl.textContent = '⏳ Uploading...';
+      statusEl.className = 'text-[10px] text-amber-300';
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const r = await fetch('/api/system/upload_youtube_cookies', { method: 'POST', body: fd });
+        const d = await r.json();
+        if (r.ok && d.ok) {
+          statusEl.textContent = d.message || '✅ Cookies uploaded!';
+          statusEl.className = 'text-[10px] text-emerald-400 font-semibold';
+          showToast('✅ YouTube cookies saved — replica download will now bypass bot check!');
+        } else {
+          statusEl.textContent = '❌ ' + (d.detail || 'Upload failed');
+          statusEl.className = 'text-[10px] text-rose-400';
+        }
+      } catch(e) {
+        statusEl.textContent = '❌ Network error';
+        statusEl.className = 'text-[10px] text-rose-400';
+      }
+      input.value = '';
+    }
+
+    window.currentDirectorResultMeta = { filename: null, reference_url: '', transcript: '' };
+    const _dupDebounceTimers = {};
+
+    function smartClipTitle(text, maxLen) {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!clean || clean.length <= maxLen) return clean;
+      let head = clean.slice(0, maxLen);
+      if (maxLen < clean.length && !/\s/.test(clean[maxLen]) && head.includes(' ')) {
+        head = head.slice(0, head.lastIndexOf(' '));
+      }
+      head = head.replace(/[\s,;:-|/&(\-–—]+$/, '').trim();
+      return head || clean.slice(0, maxLen).trim();
+    }
+
+    function formatShortOrLongTitle(raw, isShort) {
+      let clean = String(raw || '').replace(/\s+/g, ' ').trim();
+      clean = clean.replace(/(?:\s+#(?:s|sh|sho|shor)?)+$/i, '').trim();
+      if (!clean) clean = isShort ? 'Dark Mindset #Shorts' : 'Dark Mindset';
+      if (!isShort) return smartClipTitle(clean, 100);
+      const hasShort = /#shorts?\b/i.test(clean);
+      if (hasShort && clean.length <= 100) return clean;
+      const body = clean.replace(/(?:\s+#shorts?\b)+$/i, '').trim() || 'Dark Mindset';
+      return `${smartClipTitle(body, 92)} #Shorts`;
+    }
+
+    function updateTitleCounter(inputId, counterId) {
+      const inp = document.getElementById(inputId);
+      const cnt = document.getElementById(counterId);
+      if (!inp || !cnt) return;
+      const val = (inp.value || '').trim();
+      const len = val.length;
+      const hasBrokenShort = /\s+#(?:s|sh|sho|shor)$/i.test(val);
+      if (len > 100 || hasBrokenShort) {
+        cnt.className = 'text-[10px] text-rose-400 font-bold font-mono';
+        cnt.textContent = hasBrokenShort ? `${len} / 100 ⚠️ broken #Shorts` : `${len} / 100 ⚠️ limit exceeded`;
+      } else if (len >= 85) {
+        cnt.className = 'text-[10px] text-amber-300 font-semibold font-mono';
+        cnt.textContent = `${len} / 100`;
+      } else {
+        cnt.className = 'text-[10px] text-emerald-400 font-mono';
+        cnt.textContent = `${len} / 100`;
+      }
+    }
+
+    function _escapeDupHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderDuplicateAlert(elId, dup) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (!dup) {
+        el.classList.add('hidden');
+        el.innerHTML = '';
+        return;
+      }
+      const urlHtml = dup.matched_url
+        ? ` <a href="${_escapeDupHtml(dup.matched_url)}" target="_blank" class="underline text-brand-cyan font-bold ml-1">Published Video Dekhein ↗</a>`
+        : '';
+      el.classList.remove('hidden');
+      el.innerHTML = `<div class="flex items-start gap-1.5"><i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5"></i><div><b>Duplicate Guard:</b> ${_escapeDupHtml(dup.message || 'Similar video already published.')}${urlHtml}</div></div>`;
+    }
+
+    async function runDuplicatePrecheck(payload, alertElId) {
+      try {
+        const res = await fetch('/api/director/check_duplicate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload || {})
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        renderDuplicateAlert(alertElId, data.is_duplicate ? data.duplicate : null);
+        return data.is_duplicate ? data.duplicate : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function scheduleDuplicateCheck(scope) {
+      clearTimeout(_dupDebounceTimers[scope]);
+      _dupDebounceTimers[scope] = setTimeout(() => {
+        if (scope === 'studio') {
+          const title = document.getElementById('director-video-title')?.value.trim() || '';
+          const replicaUrl = document.getElementById('director-replica-url')?.value.trim() || '';
+          const scriptText = document.getElementById('director-script-input')?.value.trim() || '';
+          if (!title && !replicaUrl && !scriptText) {
+            renderDuplicateAlert('director-duplicate-alert', null);
+            return;
+          }
+          runDuplicatePrecheck({
+            title: title || null,
+            replica_url: replicaUrl || null,
+            script_text: scriptText || null,
+            channel: (studioLanguage === 'hi' || studioLanguage === 'hinglish') ? 'hindi' : 'english'
+          }, 'director-duplicate-alert');
+        } else if (scope === 'publish') {
+          const title = document.getElementById('director-pub-title')?.value.trim() || '';
+          const ch = document.getElementById('director-pub-channel')?.value || 'english';
+          const meta = window.currentDirectorResultMeta || {};
+          runDuplicatePrecheck({
+            filename: currentRenderedFilename || null,
+            title: title || null,
+            replica_url: meta.reference_url || null,
+            script_text: meta.transcript || null,
+            channel: ch
+          }, 'director-pub-duplicate-alert');
+        } else if (scope === 'media') {
+          const title = document.getElementById('publish-custom-title')?.value.trim() || '';
+          const desc = document.getElementById('publish-custom-desc')?.value.trim() || '';
+          const ch = document.getElementById('publish-channel')?.value || 'english';
+          runDuplicatePrecheck({
+            filename: currentMediaFilename || null,
+            title: title || null,
+            script_text: desc || null,
+            channel: ch
+          }, 'media-duplicate-alert');
+        }
+      }, 450);
+    }
+
+    async function createReplicaShortNow() {
+      const urlEl = document.getElementById('director-replica-url');
+      const replicaUrl = urlEl ? urlEl.value.trim() : '';
+      if (!replicaUrl || !(replicaUrl.startsWith('http://') || replicaUrl.startsWith('https://'))) {
+        return showToast('Valid YouTube Short, Instagram Reel, ya Facebook Reel link paste karein!', true);
+      }
+      const btn = document.getElementById('btn-create-replica-short');
+      const statusDiv = document.getElementById('director-render-status');
+      const statusText = document.getElementById('director-render-status-text');
+      const titleInput = document.getElementById('director-video-title');
+      const scriptInput = document.getElementById('director-script-input');
+      const charEl = document.getElementById('director-noir-character');
+      const voice = document.getElementById('director-select-voice')?.value || 'voicestudio_cosmochro';
+      const bgm = document.getElementById('director-select-bgm')?.value || 'noir_piano';
+      const bgmVol = parseFloat(document.getElementById('slider-bgm-volume')?.value || 0.18);
+      const revoice = document.getElementById('director-replica-revoice')?.checked || false;
+      const rawTitle = (titleInput?.value || '').trim();
+      const safeTitle = rawTitle ? formatShortOrLongTitle(rawTitle, true) : '';
+      if (rawTitle && titleInput) {
+        titleInput.value = safeTitle;
+        updateTitleCounter('director-video-title', 'director-video-title-counter');
+      }
+
+      const dup = await runDuplicatePrecheck({
+        title: safeTitle || null,
+        replica_url: replicaUrl,
+        script_text: (scriptInput?.value || '').trim() || null,
+        channel: 'english'
+      }, 'director-duplicate-alert');
+      let allowDup = false;
+      if (dup) {
+        const proceed = confirm(`⚠️ Duplicate Warning!\n\n${dup.message}\n\nPhir bhi naya video banana chahte hain?`);
+        if (!proceed) return;
+        allowDup = true;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Building B&W Replica...';
+      }
+      if (statusDiv) statusDiv.classList.remove('hidden');
+      if (statusText) statusText.textContent = revoice
+        ? 'Downloading Reel/Short -> AI Re-voicing -> Cinema QA & 9:16 Noir Render...'
+        : 'Extracting exact link voiceover -> Replacing footage & Dark Piano BGM -> 9:16 Noir Render...';
+
+      try {
+        const res = await fetch('/api/director/render', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            title: safeTitle,
+            script_text: (scriptInput?.value || '').trim(),
+            replica_url: replicaUrl,
+            custom_audio_path: window.uploadedVoiceoverPath || null,
+            preserve_original_voice: !revoice,
+            character_name: charEl ? charEl.value : 'auto',
+            voice: voice,
+            bgm_filename: bgm,
+            bgm_volume: bgmVol,
+            voice_echo: parseInt(document.getElementById('slider-voice-echo')?.value || 0),
+            voice_dynamics: document.getElementById('studio-voice-dynamics')?.value || 'off',
+            voice_speed: parseFloat(document.getElementById('slider-voice-speed')?.value || 0.90),
+            subtitle_style: 'cinematic',
+            video_format: 'short',
+            language: 'en',
+            visual_mode: 'dark_noir',
+            noir_style: true,
+            target_platform: 'youtube',
+            allow_duplicate: allowDup
+          })
+        });
+        const data = await res.json();
+        if (res.status === 409) {
+          throw new Error(data.detail || 'Duplicate topic/link blocked');
+        }
+        if (data.success) {
+          showToast('🖤 Copyright-safe B&W Noir Replica render started!');
+          pollDirectorResult();
+        } else {
+          throw new Error(data.detail || 'Replica trigger failed');
+        }
+      } catch (err) {
+        showToast('Replica error: ' + err.message, true);
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-clapperboard"></i> 🔗 Create Replica Short';
+        }
+        if (statusDiv) statusDiv.classList.add('hidden');
+      }
+    }
+
     async function startDirectorRender() {
       const script = document.getElementById('director-script-input').value.trim();
-      if (!script) return showToast('Pehle story / script likhiye ya generate kijiye!', true);
+      const replicaUrl = (document.getElementById('director-replica-url')?.value || '').trim();
+      const customVo = window.uploadedVoiceoverPath || null;
+      if (!script && !customVo && !replicaUrl) {
+        return showToast('Story/script likhiye, ya apna Voiceover select kijiye, ya Replica URL paste kijiye!', true);
+      }
 
       let title = document.getElementById('director-video-title').value.trim();
       if (!title) {
-        title = script.split(/[.!?\n]/)[0].substring(0, 50) + (studioVideoFormat === 'short' ? ' #Shorts' : '');
-        document.getElementById('director-video-title').value = title;
+        const firstLine = script ? script.split(/[.!?\n]/)[0].trim() : '';
+        title = firstLine
+          ? formatShortOrLongTitle(firstLine, studioVideoFormat === 'short')
+          : (studioLanguage === 'en'
+              ? (studioVideoFormat === 'short' ? 'Dark Mindset #Shorts' : 'Dark Mindset')
+              : (studioVideoFormat === 'short' ? 'Custom Short #Shorts' : 'Custom Video'));
+      } else {
+        title = formatShortOrLongTitle(title, studioVideoFormat === 'short');
+      }
+      document.getElementById('director-video-title').value = title;
+      updateTitleCounter('director-video-title', 'director-video-title-counter');
+
+      const targetRenderCh = (studioLanguage === 'hi' || studioLanguage === 'hinglish') ? 'hindi' : 'english';
+      const dup = await runDuplicatePrecheck({
+        title: title,
+        replica_url: replicaUrl || null,
+        script_text: script || null,
+        channel: targetRenderCh
+      }, 'director-duplicate-alert');
+      let allowDup = false;
+      if (dup) {
+        const proceed = confirm(`⚠️ Duplicate Warning!\n\n${dup.message}\n\nPhir bhi naya video banana chahte hain?`);
+        if (!proceed) return;
+        allowDup = true;
       }
 
       const voice = document.getElementById('director-select-voice').value;
@@ -4152,6 +5235,9 @@
       const bgm = document.getElementById('director-select-bgm').value;
       const volume = parseFloat(document.getElementById('slider-bgm-volume').value || 0.16);
       const subStyle = document.getElementById('director-select-subtitle-style').value;
+      const charHint = (studioLanguage === 'en')
+        ? (document.getElementById('director-noir-character')?.value || 'auto')
+        : ((document.getElementById('director-viral-input') && document.getElementById('director-viral-input').value.trim()) ? document.getElementById('director-viral-input').value.trim() : null);
 
       const btn = document.getElementById('btn-director-render');
       const statusDiv = document.getElementById('director-render-status');
@@ -4160,7 +5246,9 @@
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Compositing Video...';
       if (statusDiv) statusDiv.classList.remove('hidden');
-      if (statusText) statusText.textContent = `Rendering ${renderEngine === 'openmontage' ? 'OpenMontage' : 'Classic'} ${studioVideoFormat === 'short' ? '9:16 Short' : '16:9 Long Video'} in background...`;
+      if (statusText) statusText.textContent = (studioLanguage === 'en')
+        ? 'Rendering Dark Mindset B&W Noir 9:16 Short with Cinema QA...'
+        : `Rendering ${renderEngine === 'openmontage' ? 'OpenMontage' : 'Classic'} ${studioVideoFormat === 'short' ? '9:16 Short' : '16:9 Long Video'} in background...`;
 
       try {
         const res = await fetch('/api/director/render', {
@@ -4172,6 +5260,8 @@
             voice: voice,
             render_engine: renderEngine,
             voice_speed: speed,
+            voice_echo: parseInt(document.getElementById('slider-voice-echo')?.value || 0),
+            voice_dynamics: document.getElementById('studio-voice-dynamics')?.value || 'off',
             bgm_filename: bgm,
             bgm_volume: volume,
             subtitle_style: subStyle,
@@ -4182,14 +5272,17 @@
             auto_viral_hook: document.getElementById('director-auto-viral-hook') ? document.getElementById('director-auto-viral-hook').checked : true,
             scenes: studioScenePlan,
             target_platform: studioTargetPlatform || 'youtube',
-            character_name: (document.getElementById('director-viral-input') && document.getElementById('director-viral-input').value.trim()) ? document.getElementById('director-viral-input').value.trim() : null,
+            character_name: charHint,
+            custom_audio_path: customVo,
+            replica_url: replicaUrl || null,
+            preserve_original_voice: !(document.getElementById('director-replica-revoice')?.checked || false),
+            noir_style: (studioLanguage === 'en'),
             source_video_url: window.currentDirectViralSourceUrl || ((document.getElementById('director-viral-input') && document.getElementById('director-viral-input').value.trim() && document.getElementById('director-viral-input').value.trim().startsWith('http')) ? document.getElementById('director-viral-input').value.trim() : null),
             is_direct_clip: window.isDirectClipMode || false,
-            target_duration: parseInt(document.getElementById('director-target-duration') ? document.getElementById('director-target-duration').value || '55' : '55'),
-            inject_meme: document.getElementById('director-inject-meme') ? document.getElementById('director-inject-meme').checked : true,
+            target_duration: parseInt(document.getElementById('director-target-duration') ? document.getElementById('director-target-duration').value || '35' : '35'),
+            inject_meme: (studioLanguage !== 'en') && document.getElementById('director-inject-meme') ? document.getElementById('director-inject-meme').checked : false,
             meme_style: 'cut',
-            inject_meme: document.getElementById('director-inject-meme') ? document.getElementById('director-inject-meme').checked : true,
-            meme_style: 'cut'
+            allow_duplicate: allowDup
           })
         });
         const data = await res.json();
@@ -4250,26 +5343,76 @@
               if (specs) specs.textContent = `1080x1920 (9:16 Short) • ${data.size_mb} MB • ${Math.round(data.duration)}s`;
             }
 
-            // Populate upload fields
+            // Populate upload fields (Title, Description, Hashtags, Channel & Pinned Comment)
+            const resolvedTitle = formatShortOrLongTitle(data.title || document.getElementById('director-video-title').value, !isLong);
             const pubTitle = document.getElementById('director-pub-title');
-            if (pubTitle) pubTitle.value = data.title || document.getElementById('director-video-title').value;
-            
+            if (pubTitle) {
+              pubTitle.value = resolvedTitle;
+              updateTitleCounter('director-pub-title', 'director-pub-title-counter');
+            }
+            const step1Title = document.getElementById('director-video-title');
+            if (step1Title && !step1Title.value.trim() && resolvedTitle) {
+              step1Title.value = resolvedTitle;
+              updateTitleCounter('director-video-title', 'director-video-title-counter');
+            }
+
+            const pubCh = document.getElementById('director-pub-channel');
+            if (pubCh && data.channel) pubCh.value = data.channel;
+
+            const pubAllowDup = document.getElementById('director-pub-allow-dup');
+            if (pubAllowDup) pubAllowDup.checked = false;
+            window.currentDirectorResultMeta = {
+              filename: data.video_filename,
+              reference_url: data.reference_url || '',
+              transcript: data.transcript || document.getElementById('director-script-input')?.value.trim() || ''
+            };
+            runDuplicatePrecheck({
+              filename: data.video_filename,
+              title: resolvedTitle,
+              replica_url: window.currentDirectorResultMeta.reference_url || null,
+              script_text: window.currentDirectorResultMeta.transcript || null,
+              channel: (pubCh && pubCh.value) ? pubCh.value : 'english'
+            }, 'director-pub-duplicate-alert');
+
+            const pubTags = document.getElementById('director-pub-tags');
+            if (pubTags) {
+              if (data.tags_string) {
+                pubTags.value = data.tags_string;
+              } else if (Array.isArray(data.tags) && data.tags.length) {
+                pubTags.value = data.tags.join(', ');
+              }
+            }
+
             const pubDesc = document.getElementById('director-pub-desc');
             if (pubDesc) {
-              const scriptExcerpt = (document.getElementById('director-script-input').value || '').trim();
-              const storyExcerpt = scriptExcerpt.length > 250 ? scriptExcerpt.substring(0, 250) + "..." : scriptExcerpt;
-              const titleText = data.title || document.getElementById('director-video-title').value || '';
-              const cleanWords = (titleText + " " + scriptExcerpt).match(/[\u0900-\u097f]{4,}|[A-Z][a-zA-Z]{3,}/g) || [];
-              const uniqWords = [...new Set(cleanWords)].slice(0, 5);
-              const tagList = uniqWords.length ? uniqWords.map(w => '#' + w).join(' ') + ' #Shorts #Viral' : '#Shorts #Viral #Trending';
-              pubDesc.value = (titleText ? titleText + "\n\n" : '') + storyExcerpt + "\n\n" + tagList;
+              if (data.description && data.description.trim()) {
+                pubDesc.value = data.description.trim();
+              } else {
+                const scriptExcerpt = (data.transcript || document.getElementById('director-script-input').value || '').trim();
+                const storyExcerpt = scriptExcerpt.length > 250 ? scriptExcerpt.substring(0, 250) + "..." : scriptExcerpt;
+                const titleText = data.title || document.getElementById('director-video-title').value || '';
+                const tagsFallback = (pubTags && pubTags.value)
+                  ? pubTags.value.split(',').map(t => t.trim()).filter(Boolean).map(t => t.startsWith('#') ? t : '#' + t).join(' ')
+                  : '#Shorts #DarkPsychology #Mindset';
+                pubDesc.value = (titleText ? titleText + "\n\n" : '') + (storyExcerpt ? storyExcerpt + "\n\n" : '') + tagsFallback;
+              }
             }
 
             const pinnedPreview = document.getElementById('director-pinned-preview');
             const pubPinned = document.getElementById('director-pub-pinned');
-            if (pubPinned && !pubPinned.value && pinnedPreview) {
-              pubPinned.value = pinnedPreview.textContent.replace(/"/g, '').trim();
+            if (pubPinned) {
+              if (data.pinned_comment && data.pinned_comment.trim()) {
+                pubPinned.value = data.pinned_comment.trim();
+              } else if (pinnedPreview) {
+                const previewTxt = pinnedPreview.textContent.replace(/"/g, '').trim();
+                if (previewTxt && !previewTxt.startsWith('Jab aap')) {
+                  pubPinned.value = previewTxt;
+                }
+              }
             }
+
+            const autoBadge = document.getElementById('director-autofill-badge');
+            if (autoBadge) autoBadge.classList.remove('hidden');
 
             // Display High-CTR Thumbnail
             const thumbImg = document.getElementById('director-thumb-img');
@@ -4286,12 +5429,33 @@
             resPanel.scrollIntoView({ behavior: 'smooth' });
 
             const btn = document.getElementById('btn-director-render');
+            const repBtn = document.getElementById('btn-create-replica-short');
             const statusDiv = document.getElementById('director-render-status');
             btn.disabled = false;
             btn.innerHTML = `<i class="fa-solid fa-play"></i> 🎬 Generate ${isLong ? '16:9 Long' : '9:16 Short'} Video Now`;
+            if (repBtn) {
+              repBtn.disabled = false;
+              repBtn.innerHTML = '<i class="fa-solid fa-clapperboard"></i> 🔗 Create Replica Short';
+            }
             if (statusDiv) statusDiv.classList.add('hidden');
 
             showToast('🎉 Video render complete! Player me review kijiye.');
+          } else if (data && data.error) {
+            clearInterval(directorPollTimer);
+            directorPollTimer = null;
+            const btn = document.getElementById('btn-director-render');
+            const repBtn = document.getElementById('btn-create-replica-short');
+            const statusDiv = document.getElementById('director-render-status');
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = `<i class="fa-solid fa-play"></i> 🎬 Generate ${studioVideoFormat === 'short' ? '9:16 Short' : '16:9 Long'} Video Now`;
+            }
+            if (repBtn) {
+              repBtn.disabled = false;
+              repBtn.innerHTML = '<i class="fa-solid fa-clapperboard"></i> 🔗 Create Replica Short';
+            }
+            if (statusDiv) statusDiv.classList.add('hidden');
+            showToast('Render failed: ' + data.error, true);
           }
         } catch (err) {
           console.error('Polling director result error:', err);
@@ -4335,14 +5499,31 @@
     async function publishDirectorVideoNow() {
       if (!currentRenderedFilename) return showToast('Pehle video render kijiye!', true);
 
-      const title = document.getElementById('director-pub-title').value.trim();
+      const titleInp = document.getElementById('director-pub-title');
+      const isLongPreview = (document.getElementById('director-res-specs')?.textContent || '').includes('16:9');
+      const rawTitle = (titleInp?.value || '').trim();
+      if (!rawTitle) return showToast('YouTube Title empty hai — pehle title likhein!', true);
+      const title = formatShortOrLongTitle(rawTitle, !isLongPreview && (/#short/i.test(rawTitle) || studioVideoFormat === 'short'));
+      if (titleInp && titleInp.value.trim() !== title) {
+        titleInp.value = title;
+        updateTitleCounter('director-pub-title', 'director-pub-title-counter');
+      }
+
       const desc = document.getElementById('director-pub-desc').value.trim();
       const tagsRaw = document.getElementById('director-pub-tags').value.trim();
       const privacy = document.getElementById('director-pub-privacy').value;
       const channel = document.getElementById('director-pub-channel') ? document.getElementById('director-pub-channel').value : 'english';
       const pinned = document.getElementById('director-pub-pinned').value.trim();
+      const allowDup = document.getElementById('director-pub-allow-dup')?.checked || false;
       const btn = document.getElementById('btn-director-publish');
       const feedback = document.getElementById('director-pub-feedback');
+      const meta = window.currentDirectorResultMeta || {};
+
+      if (!allowDup && publishTracker[currentRenderedFilename]) {
+        const msg = `Already uploaded: ${publishTracker[currentRenderedFilename].url || currentRenderedFilename}`;
+        renderDuplicateAlert('director-pub-duplicate-alert', { message: msg, matched_url: publishTracker[currentRenderedFilename].url });
+        return showToast('⚠️ Ye video pehle hi upload ho chuka hai!', true);
+      }
 
       if (!confirm(`"${title}" ko YouTube [${channel.toUpperCase()} Channel] par upload karein (${privacy.toUpperCase()})?`)) return;
 
@@ -4366,11 +5547,22 @@
             privacy: privacy,
             channel: channel,
             pinned_comment: pinned || null,
-            thumbnail_filename: (currentRenderedFilename ? currentRenderedFilename.replace(/\.[^/.]+$/, "") + "_thumb.jpg" : null)
+            thumbnail_filename: (currentRenderedFilename ? currentRenderedFilename.replace(/\.[^/.]+$/, "") + "_thumb.jpg" : null),
+            reference_url: meta.reference_url || null,
+            script_text: meta.transcript || null,
+            allow_duplicate: allowDup
           })
         });
         const data = await res.json();
-        if (data.success) {
+        if (res.status === 409) {
+          feedback.className = 'text-xs text-rose-300 py-2 px-3 rounded-lg bg-rose-950/50 border border-rose-500/40 font-bold';
+          feedback.textContent = '⚠️ Duplicate Blocked: ' + (data.detail || 'Already published');
+          renderDuplicateAlert('director-pub-duplicate-alert', { message: data.detail || 'Duplicate blocked' });
+          showToast('⚠️ Duplicate blocked! Same video/topic already published.', true);
+        } else if (data.success) {
+          publishTracker[currentRenderedFilename] = { url: data.url, title: data.title || title, channel: channel };
+          loadPublishStatus();
+          renderDuplicateAlert('director-pub-duplicate-alert', null);
           feedback.className = 'text-xs text-emerald-400 py-2 rounded-lg bg-emerald-950/40 border border-emerald-500/30 font-bold';
           feedback.innerHTML = `🎉 Video [${channel.toUpperCase()}] channel par successfully upload ho gaya! <a href="${data.url}" target="_blank" class="underline text-brand-cyan ml-1">Video Dekhein ↗</a>`;
           showToast('✅ Upload to YouTube successful!');
@@ -4576,7 +5768,12 @@
             opt.textContent = `${v.name}`;
             vSelect.appendChild(opt);
           });
-          if (currentVal) vSelect.value = currentVal; else vSelect.value = 'Charon';
+          if (currentVal && [...vSelect.options].some(o => o.value === currentVal)) {
+            vSelect.value = currentVal;
+          } else {
+            vSelect.value = (studioLanguage === 'en') ? 'Algenib' : 'Charon';
+          }
+          if (typeof syncNoirVoiceCardsFromSelect === 'function') syncNoirVoiceCardsFromSelect();
         }
 
         // BGM dropdown
@@ -5339,7 +6536,12 @@
         const res = await fetch('/api/director/test_voice', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ voice_id: voiceId, sample_text: sampleText })
+          body: JSON.stringify({
+            voice_id: voiceId,
+            sample_text: sampleText,
+            echo: parseInt(document.getElementById('vedic-voice-echo')?.value || 0),
+            dynamics: document.getElementById('vedic-voice-dynamics')?.value || 'cinematic'
+          })
         });
         const data = await res.json();
         if (data.success && data.stream_url) {
@@ -5408,6 +6610,8 @@
         title: title,
         voice: voiceSelect ? voiceSelect.value : 'akashvani',
         voice_speed: parseFloat((speedInput && speedInput.value) || 0.90),
+        voice_echo: parseInt(document.getElementById('vedic-voice-echo')?.value || 0),
+        voice_dynamics: document.getElementById('vedic-voice-dynamics')?.value || 'cinematic',
         bgm_filename: bgmSelect ? bgmSelect.value : 'spiritual',
         bgm_volume: parseFloat((bgmVolInput && bgmVolInput.value) || 0.16),
         subtitle_style: subStyleSelect ? subStyleSelect.value : 'hormozi',
@@ -5820,6 +7024,8 @@
 
     window.onload = () => {
       checkVoiceStudioHealth(false);
+      loadOpenMontageVoiceCatalog();
+      loadDirectorOptions();
       loadStatus();
       loadVideos();
       loadHarvesterStatus();

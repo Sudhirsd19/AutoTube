@@ -19,7 +19,7 @@ video:
     width: 1080
     height: 1920
     fps: 30
-    default_duration: 25
+    default_duration: 35
     subtitle_style:
       font: "Arial-Bold"
       fontsize: 58
@@ -45,7 +45,7 @@ video:
 voice:
   default_voice: "Charon"               # ElevenLabs #1 Most Used Voice (Adam) / Fallback: Christopher
   hindi_voice: "Charon"               # Natural Hindi Documentary Voice / Adam Multilingual
-  rate: "+0%"
+  rate: "-10%"
   pitch: "+0Hz"
   volume: "+0%"
 
@@ -58,4 +58,4 @@ youtube:
   client_secrets_file: "config/client_secrets.json"
   token_file: "config/token.json"
   default_privacy: "private"          # private, unlisted, public
-  default_category: "28"              # 28 = Science & Technology, 27 = Education, 24 = Entertainment
+  default_category: "24"              # 24 = Entertainment (Dark Mindset), 28 = Science & Technology, 27 = Education

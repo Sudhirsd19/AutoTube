@@ -355,11 +355,11 @@ def test_render_facebook_variant_updates_props_with_fb_follow_hook(tmp_path):
     fake_video.write_bytes(b"dummy")
     fb_dest = tmp_path / f"{test_slug}_fb.mp4"
 
-    def mock_subprocess_side_effect(*args, **kwargs):
+    def mock_render_side_effect(*args, **kwargs):
         fb_dest.write_bytes(b"dummy fb video " * 5000)
-        return MagicMock(returncode=0)
+        return fb_dest
 
-    with patch("subprocess.run", side_effect=mock_subprocess_side_effect):
+    with patch.object(bridge, "_render_remotion_cli", side_effect=mock_render_side_effect):
         res = bridge.render_facebook_variant(slug=test_slug, original_video_path=fake_video)
         assert res == fb_dest
 
@@ -379,5 +379,378 @@ def test_render_facebook_variant_updates_props_with_fb_follow_hook(tmp_path):
         (REMOTION_PUBLIC_DIR / "demo-props" / f"{test_slug}_fb.json").unlink()
     except Exception:
         pass
+
+
+def test_hindi_fallback_short_never_injects_ancient_history_and_has_english_visuals():
+    """Psychology/human-behavior Hindi fallback must never fall back to ancient history copy or Devanagari visual subjects."""
+    gen = ScriptGenerator()
+    script = gen._generate_fallback_short(
+        topic="जब कोई इंसान आपसे झूठ बोल रहा होता है तो उसके नाक की मांसपेशियों में होने वाले वह सूक्ष्म बदलाव",
+        target_duration=50,
+        language="hi",
+    )
+    assert "सदियों पहले ऐसी अद्भुत तकनीक" not in script.narration
+    for sc in script.scenes:
+        assert not any("\u0900" <= c <= "\u097f" for c in sc.visual_subject)
+        assert any("a" <= c.lower() <= "z" for c in sc.visual_subject)
+        assert all(not any("\u0900" <= c <= "\u097f" for c in kw) for kw in sc.search_keywords)
+
+
+def test_hindi_visual_extractor_generic_does_not_default_to_space_or_temple(monkeypatch):
+    """Generic Hindi narration without space/temple/ocean words must not default to deep space, temples, or ocean abyss."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    for idx in range(5):
+        res = extract_english_visual_queries("यह छोटा सा बदलाव आपकी पूरी सोच बदल सकता है", topic="अनोखी आदत", scene_idx=idx)
+        subj_low = res["subject"].lower()
+        assert "space" not in subj_low
+        assert "temple" not in subj_low
+        assert "ocean" not in subj_low
+
+
+def test_lie_detection_fbi_vibration_never_matches_pyramids_or_archaeologists(monkeypatch):
+    """'कंपन' and 'वैज्ञानिक' in lie-detection/FBI psychology topics must NEVER pull pyramids, stone chambers, or archaeologists."""
+    from types import SimpleNamespace
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr("autotube.media.hindi_visual_extractor.get_config", lambda: SimpleNamespace(gemini_api_key=""))
+
+    fbi_topic = (
+        "जब कोई इंसान आपसे झूठ बोल रहा होता है, तो उसकी नाक की मांसपेशियों में "
+        "होने वाला वह सूक्ष्म कंपन क्या है जो एफबीआई अधिकारियों की नजरों से कभी नहीं बचता?"
+    )
+    sample_narrations = [
+        fbi_topic,
+        "वैज्ञानिकों और शोधकर्ताओं ने पाया कि झूठ बोलते समय चेहरे की मांसपेशियों में सूक्ष्म कंपन होता है।",
+        "जांच के दौरान एफबीआई अधिकारी नाक और पलकों की इस हल्की हलचल को तुरंत पकड़ लेते हैं।",
+    ]
+    banned = ("pyramid", "egypt", "giza", "stone chamber", "temple", "archaeolog")
+
+    for idx, text in enumerate(sample_narrations):
+        res = extract_english_visual_queries(text, topic=fbi_topic, scene_idx=idx)
+        subj_low = res["subject"].lower()
+        queries_low = [q.lower() for q in res["search_queries"]]
+        assert not any(b in subj_low for b in banned), f"Bad pyramid/ancient subject: {subj_low}"
+        assert all(not any(b in q for b in banned) for q in queries_low), f"Bad pyramid/ancient queries: {queries_low}"
+
+    de = DirectorEngine()
+    monkeypatch.setattr(
+        "autotube.media.hindi_visual_extractor.extract_english_visual_queries",
+        lambda *a, **kw: None,
+    )
+    for idx, text in enumerate(sample_narrations):
+        q = de._extract_visual_search_query(text, fbi_topic, idx).lower()
+        assert not any(b in q for b in banned), f"DirectorEngine heuristic leaked ancient visuals: {q}"
+
+
+def test_extract_hindi_subject_condenses_long_questions_grammatically():
+    """Full Hindi questions must be condensed cleanly so fallback hooks and titles stay grammatical."""
+    from autotube.scripting.generator import extract_hindi_subject
+
+    fbi_topic = (
+        "जब कोई इंसान आपसे झूठ बोल रहा होता है, तो उसकी नाक की मांसपेशियों में "
+        "होने वाला वह सूक्ष्म कंपन क्या है जो एफबीआई अधिकारियों की नजरों से कभी नहीं बचता?"
+    )
+    subj = extract_hindi_subject(fbi_topic)
+    assert "नहीं बचता" not in subj
+    assert "?" not in subj
+    assert len(subj) <= 55
+    assert any(k in subj for k in ("झूठ", "संकेत", "मनोविज्ञान"))
+
+    gen = ScriptGenerator()
+    script = gen._generate_fallback_short(topic=fbi_topic, target_duration=50, language="hi")
+    assert "सदियों पहले" not in script.narration
+    assert "नहीं बचता के बारे में" not in script.narration
+    assert "नहीं बचता का चौंकाने वाला सच" not in script.title
+    assert any(k in script.narration for k in ("झूठ", "मांसपेश", "चेहर", "नाक"))
+    assert all(len(t) <= 32 for t in script.tags)
+
+
+def test_visual_quality_gate_bans_burned_in_subtitles_only_on_raw_footage(tmp_path):
+    """Raw candidate QA must explicitly ban burned-in subtitles, while composite QA allows AutoTube overlays."""
+    from PIL import Image, ImageDraw
+    from autotube.media.visual_quality_gate import VisualQualityGate
+
+    img_path = tmp_path / "sample.png"
+    img = Image.new("RGB", (640, 640), (70, 80, 95))
+    draw = ImageDraw.Draw(img)
+    for k in range(0, 640, 24):
+        draw.line([(k, 0), (640 - k, 640)], fill=(190, 170, 120), width=3)
+    img.save(img_path)
+
+    gate = VisualQualityGate()
+    captured_prompts = []
+    mock_client = MagicMock()
+
+    def _cap(model, contents, config):
+        captured_prompts.append(contents[-1])
+        return MagicMock(text='{"confidence": 92, "coverage": 90, "accepted": true, "reason": "ok", "violations": []}')
+
+    mock_client.models.generate_content.side_effect = _cap
+    gate._client = mock_client
+
+    gate.verify(img_path, narration="Person during FBI interrogation", scene_plan={"subject": "detective interrogation"})
+    assert "burned_in_subtitles_or_text" in captured_prompts[-1]
+
+    gate.verify(
+        img_path,
+        narration="Person during FBI interrogation",
+        scene_plan={"subject": "detective interrogation", "is_rendered_composite": True},
+    )
+    assert "IGNORE AutoTube's own rendered captions/banners" in captured_prompts[-1]
+
+
+def test_remotion_bridge_vertical_skips_overlapping_hero_title_and_pads_last_cut(tmp_path, monkeypatch):
+    """Vertical Reels must emit TopHookBanner without overlapping HeroTitle, and last cut must reach total_duration."""
+    import json
+    from types import SimpleNamespace
+    from autotube.video.remotion_bridge import REMOTION_PUBLIC_DIR, RemotionBridge
+
+    bridge = RemotionBridge()
+    title = "FBI Lie Detection Vertical Overlap Test"
+    clip1 = tmp_path / "clip1.mp4"
+    clip2 = tmp_path / "clip2.mp4"
+    clip1.write_bytes(b"ftyp" + b"\x01" * 60000)
+    clip2.write_bytes(b"ftyp" + b"\x02" * 60000)
+
+    monkeypatch.setattr(bridge.tts, "synthesize", lambda *a, **kw: SimpleNamespace(
+        duration_seconds=12.4, scene_durations=[6.1, 6.2], words=[]
+    ))
+    monkeypatch.setattr(bridge, "_acquire_recovery_visual_clip", lambda *a, **kw: None)
+    monkeypatch.setattr("autotube.media.visual_quality_gate.VisualQualityGate.verify", lambda *a, **kw: {"accepted": True, "confidence": 95, "coverage": 95})
+
+    pick_iter = iter([clip1, clip2])
+    monkeypatch.setattr(bridge.multi_stock, "get_best_scene_asset", lambda *a, **kw: next(pick_iter))
+    monkeypatch.setattr(bridge, "_prepare_staged_clip", lambda src_path, dst_path, **kw: (dst_path.write_bytes(src_path.read_bytes()), dst_path)[1])
+    monkeypatch.setattr("autotube.video.remotion_bridge.get_media_duration", lambda p: 12.4 if Path(p).suffix == ".mp4" else 0.0)
+
+    captured_props = {}
+
+    def _fake_render(composition_id, props_path, output_path, **kw):
+        captured_props.update(json.loads(Path(props_path).read_text(encoding="utf-8")))
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_bytes(b"rendered" * 5000)
+        return output_path
+
+    monkeypatch.setattr(bridge, "_render_remotion_cli", _fake_render)
+    with patch("autotube.video.video_verifier.verify_rendered_video_screenshots", return_value={"scenes": [{"scene": 1, "passed": True}], "blank_scenes": 0, "mismatched_scenes": 0}):
+        out = bridge.render_reel(
+            title=title,
+            script_text="Scene one narration. Scene two narration.",
+            hook_text="झूठ पकड़ने का राज़!",
+            scenes=[
+                {"scene_number": 1, "narration": "Scene one narration.", "visual_subject": "interrogation", "search_keywords": ["interrogation room"]},
+                {"scene_number": 2, "narration": "Scene two narration.", "visual_subject": "face closeup", "search_keywords": ["face closeup"]},
+            ],
+            output_dir=tmp_path,
+            output_format="vertical_9x16",
+            enable_subscribe_cta=True,
+        )
+
+    assert out.exists()
+    overlay_types = [o["type"] for o in captured_props["overlays"]]
+    assert "top_hook_banner" in overlay_types
+    assert "hero_title" not in overlay_types
+    assert captured_props["cuts"][-1]["out_seconds"] >= 12.4
+
+    # Clean up generated demo-props slug
+    for p in (REMOTION_PUBLIC_DIR / "demo-props").glob("fbi_lie_detection_vertical_overlap_test*.json"):
+        p.unlink(missing_ok=True)
+
+
+def test_hindi_fallback_short_tailors_ocean_animal_ai_quantum_without_history():
+    """Non-historical Hindi topics (Ocean, Animal, AI, Quantum) must never fall back to ancient history copy."""
+    gen = ScriptGenerator()
+    for topic, expected_word in [
+        ("मारियाना ट्रेंच और समुद्र के भीतर बनी खारे पानी की झील", "समुद्र"),
+        ("पेरेग्रीन बाज़ की 390 किमी/घंटा डाइव और शिकार", "प्रकृति"),
+        ("कृत्रिम बुद्धिमत्ता और रोबोटिक्स की गुप्त भाषा", "तकनीक"),
+        ("क्वांटम उलझाव और टाइम डाइलेशन का सिद्धांत", "भौतिकी"),
+    ]:
+        sc = gen._generate_fallback_short(topic=topic, target_duration=40, language="hi")
+        assert "सदियों पहले" not in sc.narration
+        assert "प्राचीन इतिहास" not in sc.narration
+        assert expected_word in sc.narration
+
+
+def test_pexels_preserves_used_hashes_and_dedups_photos(tmp_path, monkeypatch):
+    """PexelsVideoFetcher must preserve used_hashes in USED_STOCK_HISTORY and dedup photos across calls."""
+    import json
+    from autotube.media.pexels_video import PexelsVideoFetcher
+
+    hist_file = tmp_path / "used_stock_history.json"
+    hist_file.write_text(
+        json.dumps({"used_ids": ["pexels_100"], "used_hashes": ["existing_hash_abc"]}),
+        encoding="utf-8",
+    )
+    cache_dir = tmp_path / "pexels_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr("autotube.media.multi_stock_aggregator.USED_STOCK_HISTORY", hist_file)
+    monkeypatch.setattr("autotube.media.pexels_video.PEXELS_CACHE_DIR", cache_dir)
+
+    fetcher = PexelsVideoFetcher(api_key="test-key")
+    monkeypatch.setattr(
+        fetcher,
+        "search_videos",
+        lambda **kw: [{"id": 777, "duration": 9, "width": 1080, "height": 1920, "download_url": "https://ex/777.mp4"}],
+    )
+    monkeypatch.setattr(
+        fetcher,
+        "download_video",
+        lambda url, out: (Path(out).write_bytes(b"unique_pexels_bytes" * 4000), Path(out))[1],
+    )
+    v_path = fetcher.get_scene_video("deep ocean", scene_index=0)
+    assert v_path is not None and v_path.exists()
+
+    saved = json.loads(hist_file.read_text(encoding="utf-8"))
+    assert "pexels_100" in saved["used_ids"]
+    assert "pexels_777" in saved["used_ids"]
+    assert "existing_hash_abc" in saved["used_hashes"]
+    assert len(saved["used_hashes"]) >= 2
+
+    # Photo dedup must avoid repeating pexels_photo_801 on next call
+    monkeypatch.setattr(
+        fetcher,
+        "search_photos",
+        lambda **kw: [
+            {"id": 801, "width": 1080, "height": 1920, "download_url": "https://ex/801.jpg"},
+            {"id": 802, "width": 1080, "height": 1920, "download_url": "https://ex/802.jpg"},
+        ],
+    )
+    fake_jpg = b"\xff\xd8\xff\xe0" + b"\x11" * 15000
+    monkeypatch.setattr(
+        "autotube.media.pexels_video.requests.get",
+        lambda *a, **kw: MagicMock(status_code=200, content=fake_jpg),
+    )
+    ph1 = fetcher.get_scene_photo("temple", scene_index=0)
+    ph2 = fetcher.get_scene_photo("temple", scene_index=0)
+    assert ph1 is not None and ph2 is not None and ph1 != ph2
+
+
+def test_stock_fetcher_blocks_different_filename_with_identical_bytes(tmp_path, monkeypatch):
+    """StockFetcher must block Scene 2 clip when filename differs but SHA-256 bytes match Scene 1."""
+    from types import SimpleNamespace
+
+    clip1 = tmp_path / "clip_one.mp4"
+    clip2_dup = tmp_path / "clip_two_renamed.mp4"
+    payload = b"ftyp" + b"ABCD" * 20000
+    clip1.write_bytes(payload)
+    clip2_dup.write_bytes(payload)
+
+    sf = StockFetcher()
+    scenes = [
+        SimpleNamespace(visual_subject="temple", search_keywords=["temple"], narration="scene 1", visual_description="temple"),
+        SimpleNamespace(visual_subject="galaxy", search_keywords=["galaxy"], narration="scene 2", visual_description="galaxy"),
+    ]
+    seq = iter([clip1, clip2_dup])
+    monkeypatch.setattr(sf, "fetch_best_visual_for_scene", lambda *a, **kw: next(seq, clip2_dup))
+
+    with pytest.raises(RuntimeError, match="duplicate footage"):
+        sf.fetch_scene_visual_assets(scenes, tmp_path, orientation="portrait", require_video=True)
+
+
+def test_remotion_universal_platform_renders_fb_twin_and_fallback3_blocks_raw_dup(tmp_path, monkeypatch):
+    """target_platform='universal' renders _fb.mp4 automatically and Fallback 3 rejects raw source duplicates."""
+    import json
+    from types import SimpleNamespace
+    from autotube.video.remotion_bridge import REMOTION_PUBLIC_DIR, RemotionBridge
+
+    bridge = RemotionBridge()
+    title = "हिन्दी यूनिवर्सल रील टेस्ट"
+    clip1 = tmp_path / "source_alpha.mp4"
+    clip1_copy = tmp_path / "source_alpha_renamed.mp4"
+    clip2_unique = tmp_path / "source_beta.mp4"
+    clip1.write_bytes(b"ftyp" + b"\x11" * 60000)
+    clip1_copy.write_bytes(b"ftyp" + b"\x11" * 60000)
+    clip2_unique.write_bytes(b"ftyp" + b"\x22" * 60000)
+
+    monkeypatch.setattr(bridge.tts, "synthesize", lambda *a, **kw: SimpleNamespace(duration_seconds=10.0, scene_durations=[5.0, 5.0], words=[]))
+    monkeypatch.setattr("autotube.media.youtube_harvester.YouTubeHarvester.acquire_clip_for_scene", lambda *a, **kw: None)
+    monkeypatch.setattr("autotube.media.visual_quality_gate.VisualQualityGate.verify", lambda *a, **kw: {"accepted": True, "confidence": 95, "coverage": 95, "mode": "frame_qa"})
+    # Staged files differ in bytes from raw clips so raw source comparison MUST be active
+    monkeypatch.setattr(
+        bridge,
+        "_prepare_staged_clip",
+        lambda src_path, dst_path, scene_idx=0, **kw: (dst_path.write_bytes(f"staged_{scene_idx}".encode() * 10000), dst_path)[1],
+    )
+    monkeypatch.setattr("autotube.video.remotion_bridge.get_media_duration", lambda p: 10.0 if Path(p).suffix == ".mp4" else 0.0)
+
+    # Scene 1 gets clip1; Scene 2 MultiStock & Fallback2 return None; Fallback3 tries clip1_copy first (must reject!),
+    # then _acquire_recovery_visual_clip provides clip2_unique.
+    stock_seq = iter([clip1, None])
+    monkeypatch.setattr(bridge.multi_stock, "get_best_scene_asset", lambda *a, **kw: next(stock_seq, None))
+    pexels_seq = iter([None, clip1_copy])
+    monkeypatch.setattr(bridge.multi_stock.pexels_fetcher, "get_scene_video", lambda *a, **kw: next(pexels_seq, None))
+    monkeypatch.setattr(bridge, "_acquire_recovery_visual_clip", lambda *a, **kw: clip2_unique)
+
+    rendered_props = []
+
+    def _fake_render(composition_id, props_path, output_path, **kw):
+        rendered_props.append((Path(output_path).name, json.loads(Path(props_path).read_text(encoding="utf-8"))))
+        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(output_path).write_bytes(b"rendered" * 8000)
+        return Path(output_path)
+
+    monkeypatch.setattr(bridge, "_render_remotion_cli", _fake_render)
+    with patch("autotube.video.video_verifier.verify_rendered_video_screenshots", return_value={"passed": True, "blank_scenes": [], "mismatched_scenes": [], "scenes": [{"scene": 1, "passed": True}]}):
+        out = bridge.render_reel(
+            title=title,
+            script_text="पहला वाक्य अंतरिक्ष के बारे में। दूसरा वाक्य आकाशगंगा के बारे में।",
+            scenes=[
+                {"scene_number": 1, "narration": "पहला वाक्य अंतरिक्ष के बारे में।", "visual_subject": "cosmos", "search_keywords": ["cosmos", "alt1"]},
+                {"scene_number": 2, "narration": "दूसरा वाक्य आकाशगंगा के बारे में।", "visual_subject": "galaxy", "search_keywords": ["galaxy", "alt2"]},
+            ],
+            output_dir=tmp_path,
+            output_format="vertical_9x16",
+            target_platform="universal",
+            render_fb_variant=False,
+        )
+
+    try:
+        assert out.exists()
+        assert bridge.last_fb_video is not None and Path(bridge.last_fb_video).exists()
+        assert Path(bridge.last_fb_video).name.endswith("_fb.mp4")
+        assert len(rendered_props) == 2
+        fb_overlays = rendered_props[1][1].get("overlays", [])
+        cta = [o for o in fb_overlays if o.get("type") == "subscribe_cta"]
+        assert cta and "फॉलो" in cta[0]["text"]
+    finally:
+        for p in (REMOTION_PUBLIC_DIR / "demo-props").glob("हनद_यनवरसल_रल_टसट*.json"):
+            p.unlink(missing_ok=True)
+
+
+def test_app_publish_fb_prefers_fb_variant_and_reads_bom_creds(tmp_path, monkeypatch):
+    """/api/facebook/publish-reel selects *_fb.mp4 when present and handles UTF-8 BOM credentials cleanly."""
+    import asyncio
+    from autotube.web.app import FacebookPublishRequest, publish_facebook_reel_endpoint
+    from autotube.uploader.facebook_upload import FacebookReelsUploader
+
+    creds_p = tmp_path / "facebook_credentials.json"
+    creds_p.write_bytes(b"\xef\xbb\xbf" + b'{"page_id": "123", "access_token": "tok", "page_name": "CosmoChronicle"}')
+    fb_direct = FacebookReelsUploader(credentials_path=creds_p)
+    assert fb_direct.is_configured() is True
+
+    shorts_dir = tmp_path / "output" / "shorts"
+    shorts_dir.mkdir(parents=True, exist_ok=True)
+    yt_vid = shorts_dir / "hindi_short_demo.mp4"
+    fb_vid = shorts_dir / "hindi_short_demo_fb.mp4"
+    yt_vid.write_bytes(b"yt" * 30000)
+    fb_vid.write_bytes(b"fb" * 30000)
+
+    monkeypatch.setattr("autotube.web.app.PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr("autotube.uploader.facebook_upload.FacebookReelsUploader.is_configured", lambda self: True)
+    seen_paths = []
+    monkeypatch.setattr(
+        "autotube.uploader.facebook_upload.FacebookReelsUploader.upload_reel",
+        lambda self, video_path, **kw: (seen_paths.append(Path(video_path)), {"success": True, "reel_url": "https://fb/reel/1"})[1],
+    )
+    res = asyncio.run(
+        publish_facebook_reel_endpoint(
+            FacebookPublishRequest(filename="hindi_short_demo.mp4", title="हिन्दी डेमो")
+        )
+    )
+    assert res["success"] is True
+    assert seen_paths == [fb_vid]
+
+
 
 

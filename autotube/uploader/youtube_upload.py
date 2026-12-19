@@ -12,6 +12,7 @@ from googleapiclient.http import MediaFileUpload
 from autotube.config import get_config
 from autotube.uploader.auth import YouTubeAuth
 from autotube.utils.console import print_error, print_info, print_success, print_warning
+from autotube.utils.title_utils import format_youtube_title
 
 
 class YouTubeUploader:
@@ -109,6 +110,17 @@ class YouTubeUploader:
         privacy = privacy_status or self.cfg.youtube.default_privacy
         category = category_id or self.cfg.youtube.default_category
 
+        if not category_id:
+            try:
+                ch_cfg_path = Path("config/channels_config.json")
+                if ch_cfg_path.exists():
+                    ch_data = json.loads(ch_cfg_path.read_text(encoding="utf-8"))
+                    ch_cat = ch_data.get("channels", {}).get(active_channel, {}).get("default_category")
+                    if ch_cat:
+                        category = str(ch_cat)
+            except Exception:
+                pass
+
         is_short = "#Shorts" in title or (tags and "#Shorts" in tags)
         if content_type == "vedic":
             base_viral_tags = [
@@ -121,6 +133,8 @@ class YouTubeUploader:
                 "Bhakti",
                 "Viral",
             ]
+        elif content_type == "custom_studio":
+            base_viral_tags = ["Shorts", "YouTube Shorts"] if is_short else []
         elif is_short:
             if active_channel == "hindi":
                 base_viral_tags = [
@@ -136,15 +150,32 @@ class YouTubeUploader:
                     "Amazing Facts Hindi",
                 ]
             else:
-                base_viral_tags = [
-                    "Shorts",
-                    "Space",
-                    "Universe",
-                    "Cosmology",
-                    "Science Facts",
-                    "Astronomy",
-                    "Quantum Physics",
-                ]
+                tag_blob = " ".join([title or ""] + list(tags or [])).lower()
+                is_dark_mindset = str(category) == "24" or any(
+                    kw in tag_blob
+                    for kw in (
+                        "joker", "mindset", "psychology", "stoic", "sigma",
+                        "batman", "dark truth", "philosophy", "motivation", "mental",
+                    )
+                )
+                if is_dark_mindset:
+                    base_viral_tags = [
+                        "Shorts",
+                        "YouTube Shorts",
+                        "Dark Psychology",
+                        "Mindset",
+                        "Motivation",
+                    ]
+                else:
+                    base_viral_tags = [
+                        "Shorts",
+                        "Space",
+                        "Universe",
+                        "Cosmology",
+                        "Science Facts",
+                        "Astronomy",
+                        "Quantum Physics",
+                    ]
         else:
             base_viral_tags = [
                 "Documentary",
@@ -310,12 +341,23 @@ class YouTubeUploader:
         if publish_at:
             privacy = "private"
 
+        lang_audio = "hi" if active_channel == "hindi" else "en-US"
+        lang_text = "hi" if active_channel == "hindi" else "en"
+
+        safe_title = format_youtube_title(
+            title,
+            is_short=("#short" in (title or "").lower()),
+            max_length=100,
+        )
+
         body = {
             "snippet": {
-                "title": title[:100],  # YouTube title limit is 100 chars
+                "title": safe_title,  # Word-boundary safe YouTube title (max 100 chars)
                 "description": full_description,
                 "tags": clean_tags[:500],
                 "categoryId": str(category),
+                "defaultAudioLanguage": lang_audio,
+                "defaultLanguage": lang_text,
             },
             "status": {
                 "privacyStatus": privacy,

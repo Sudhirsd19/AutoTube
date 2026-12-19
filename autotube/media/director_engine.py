@@ -12,7 +12,7 @@ from typing import Dict, Any, List, Optional
 
 from autotube.config import PROJECT_ROOT, get_config
 from autotube.utils.console import print_info, print_success, print_warning, print_error
-from autotube.utils.file_utils import sanitize_filename
+from autotube.utils.file_utils import has_duplicate_file_content, sanitize_filename
 from autotube.voice.tts_engine import TTSEngine, ELEVENLABS_VOICES
 from autotube.voice.voice_director import choose_subject_voice, is_voice_language_compatible
 from autotube.media.background_music import BackgroundMusicManager
@@ -56,17 +56,80 @@ class DirectorEngine:
         TEMP_DIR.mkdir(parents=True, exist_ok=True)
 
     def get_studio_options(self) -> Dict[str, Any]:
-        """Return available voices, BGM audio tracks, and subtitle styles."""
-        # Top-quality Voices
+        """Return available Cloned, ElevenLabs, Gemini Clean/Noir & Edge voices, BGM tracks, and subtitle styles."""
+        from autotube.voice.voice_cloner import list_custom_cloned_voices
+
+        cloned_entries: List[Dict[str, Any]] = [
+            {
+                "id": "joker_clone",
+                "name": "🃏 Joker Clone — Deep Theatrical Raspy (English & Hindi) 🔥 CLONED",
+                "lang": "English/Hindi",
+                "gender": "Male",
+                "is_hindi": True,
+                "speed": "0.95x",
+                "engine": "clone",
+            },
+            {
+                "id": "joker_clone_intense",
+                "name": "🃏 Joker Clone (Intense) — Dark Villain Theatrical (English & Hindi)",
+                "lang": "English/Hindi",
+                "gender": "Male",
+                "is_hindi": True,
+                "speed": "0.92x",
+                "engine": "clone",
+            },
+        ]
+        for cv in list_custom_cloned_voices():
+            if cv["id"] not in ("joker_clone", "joker_clone_intense"):
+                cloned_entries.append({
+                    "id": cv["id"],
+                    "name": f"🧬 {cv['name']} — Custom Cloned (EN & HI)",
+                    "lang": "English/Hindi",
+                    "gender": "Custom",
+                    "is_hindi": True,
+                    "speed": "1.00x",
+                    "engine": "clone",
+                })
+
         voices = [
-            # 🌟 OPENMONTAGE GEMINI 3.8 FLASH TTS VOICES (ULTRA-REALISTIC)
-            {"id": "Charon", "name": "🎙️ Charon — Deep, Epic, Natural Human Voice (Gemini 3.8 Flash TTS) ⭐ #1 RECOMMENDED", "lang": "Hindi/English", "gender": "Male", "is_hindi": True, "speed": "1.00x"},
-            {"id": "Puck", "name": "🎙️ Puck — Energetic & Engaging Viral Narrator (Gemini 3.8 Flash TTS)", "lang": "Hindi/English", "gender": "Male", "is_hindi": False, "speed": "1.00x"},
-            {"id": "Aoede", "name": "🎙️ Aoede — Rich, Cinematic Female Voice (Gemini 3.8 Flash TTS)", "lang": "Hindi/English", "gender": "Female", "is_hindi": False, "speed": "1.00x"},
-            {"id": "Kore", "name": "🎙️ Kore — Soothing, Elegant Storyteller Female (Gemini 3.8 Flash TTS)", "lang": "Hindi/English", "gender": "Female", "is_hindi": False, "speed": "1.00x"},
-            {"id": "Fenrir", "name": "🎙️ Fenrir — Authoritative, Intense & Mysterious Male (Gemini 3.8 Flash TTS)", "lang": "Hindi/English", "gender": "Male", "is_hindi": False, "speed": "1.00x"},
+            *cloned_entries,
+
+            # ✨ OPENMONTAGE ELEVENLABS ULTRA-REALISTIC VOICES (v3 & multilingual_v2 — EN & HI)
+            {"id": "el_brian", "name": "✨ Brian — Deep Cinematic Documentary Narrator (ElevenLabs EN/HI) ⭐ #1", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_george", "name": "✨ George — Warm British Captivating Storyteller (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_callum", "name": "✨ Callum — Hoarse Husky Thriller & Mystery (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_adam", "name": "✨ Adam — Dominant Deep Viral Shorts Legend (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_daniel", "name": "✨ Daniel — Authoritative British Broadcast (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_bill", "name": "✨ Bill — Wise Trustworthy Documentary (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_liam", "name": "✨ Liam — Confident Modern Creator (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_chris", "name": "✨ Chris — Casual Real Conversation (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_roger", "name": "✨ Roger — Classy Polished Narrator (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_harry", "name": "✨ Harry — Gritty Intense Character (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_matilda", "name": "✨ Matilda — Warm Expressive Storytelling Female (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Female", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_alice", "name": "✨ Alice — Confident British News Female (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Female", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_sarah", "name": "✨ Sarah — Soft Genuine Conversation Female (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Female", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_lily", "name": "✨ Lily — Velvety British Literary Female (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Female", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+            {"id": "el_jessica", "name": "✨ Jessica — Expressive Youthful Female (ElevenLabs EN/HI)", "lang": "English/Hindi", "gender": "Female", "is_hindi": True, "speed": "1.00x", "engine": "elevenlabs"},
+
+            # 🌟 OPENMONTAGE GEMINI 3.1 / 3.8 STUDIO VOICES (CLEAN & NOIR)
+            {"id": "Enceladus", "name": "🌟 Enceladus — Breathy Clear Documentary Studio (Gemini Clean EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "0.98x", "engine": "gemini"},
+            {"id": "Rasalgethi", "name": "🌟 Rasalgethi — Informative Crisp Documentary (Gemini Clean EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "gemini"},
+            {"id": "Sadachbia", "name": "🌟 Sadachbia — Lively Crisp Female Host (Gemini Clean EN/HI)", "lang": "English/Hindi", "gender": "Female", "is_hindi": True, "speed": "1.00x", "engine": "gemini"},
+            {"id": "Sadaltager", "name": "🌟 Sadaltager — Knowledgeable Clean Voice (Gemini Clean EN/HI)", "lang": "English/Hindi", "gender": "Male", "is_hindi": True, "speed": "1.00x", "engine": "gemini"},
+            {"id": "Achernar", "name": "🌟 Achernar — Soft Gentle Narrative Female (Gemini Clean EN/HI)", "lang": "English/Hindi", "gender": "Female", "is_hindi": True, "speed": "0.98x", "engine": "gemini"},
+            {"id": "Algenib", "name": "🎙️ Algenib — Gravelly, Deep & Hard-Hitting Noir (OpenMontage) ⭐ #1 DEEP", "lang": "English/Hindi", "gender": "Male", "is_hindi": False, "speed": "0.96x", "engine": "gemini"},
+            {"id": "Charon", "name": "🎙️ Charon — Deep, Epic Baritone Narrator (OpenMontage) ⭐ CLASSIC", "lang": "Hindi/English", "gender": "Male", "is_hindi": False, "speed": "0.98x", "engine": "gemini"},
+            {"id": "Orus", "name": "🎙️ Orus — Rich, Deep Documentary Authority (OpenMontage Chirp3)", "lang": "English/Hindi", "gender": "Male", "is_hindi": False, "speed": "0.98x", "engine": "gemini"},
+            {"id": "Fenrir", "name": "🎙️ Fenrir — Authoritative, Dark & Mysterious Male (OpenMontage)", "lang": "English/Hindi", "gender": "Male", "is_hindi": False, "speed": "0.98x", "engine": "gemini"},
+            {"id": "Alnilam", "name": "🎙️ Alnilam — Commanding Lower-Mid Stoic Voice (OpenMontage)", "lang": "English/Hindi", "gender": "Male", "is_hindi": False, "speed": "0.98x", "engine": "gemini"},
+            {"id": "Algieba", "name": "🎙️ Algieba — Smooth, Relaxed Low-Pitch Baritone (OpenMontage)", "lang": "English/Hindi", "gender": "Male", "is_hindi": False, "speed": "0.96x", "engine": "gemini"},
+            {"id": "Schedar", "name": "🎙️ Schedar — Cold Truth, Grounded Deep Narrator (OpenMontage)", "lang": "English/Hindi", "gender": "Male", "is_hindi": False, "speed": "0.96x", "engine": "gemini"},
+            {"id": "Puck", "name": "🎙️ Puck — Energetic & Engaging Viral Narrator (OpenMontage)", "lang": "Hindi/English", "gender": "Male", "is_hindi": False, "speed": "1.00x", "engine": "gemini"},
+            {"id": "Aoede", "name": "🎙️ Aoede — Rich, Cinematic Female Voice (OpenMontage)", "lang": "Hindi/English", "gender": "Female", "is_hindi": False, "speed": "1.00x", "engine": "gemini"},
+            {"id": "Kore", "name": "🎙️ Kore — Soothing, Elegant Storyteller Female (OpenMontage)", "lang": "Hindi/English", "gender": "Female", "is_hindi": False, "speed": "1.00x", "engine": "gemini"},
 
             # 🚀 VOICESTUDIO LOCAL AI (100% OFFLINE & ZERO-COST)
+            {"id": "voicestudio_cosmochro", "name": "🖤 CosmoChronicle Calm Clone (VoiceStudio / Deep Fallback)", "lang": "English", "gender": "Male", "is_hindi": False, "speed": "0.96x"},
             {"id": "voicestudio_local", "name": "🎙️ VoiceStudio Local (100% Offline AI Voice & Cloning) 🚀 ZERO-COST", "lang": "Hindi/English", "gender": "Male", "is_hindi": True, "speed": "1.00x"},
 
             # 🇮🇳 HINDI VOICES — SPACE / MYSTERY / SCIENCE
@@ -473,21 +536,24 @@ CRITICAL RULES:
      * Sacred Vedic / High Stakes: "क्या ज़िंदगी की जंग लड़ते-लड़ते तुम अंदर से टूट चुके हो? जब कुरुक्षेत्र में अर्जुन के कांपते हाथों से गांडीव छूट गया, तब कृष्ण ने 1 ऐसा सत्य बोला जिसने पूरा इतिहास बदल दिया!"
 """
 
+                    from autotube.scripting.generator import extract_hindi_subject
+                    hi_title_subj = extract_hindi_subject(topic) if topic else "रहस्य"
+
                     if is_fb:
                         outro_examples = """     A. Mind-Bending Question / Open Loop: Leave a provocative question ringing in their head (e.g. "क्या यह पुनर्जन्म का सच्चा सबूत था, या विज्ञान का सबसे बड़ा अनसुलझा रहस्य?").
      B. Polarized Comment Debate Trigger: Challenge the viewer to comment their answer (e.g. "अगर आपको इसका सच पता है तो कमेंट में 'हाँ' या 'ना' लिखकर बताएं!").
      C. High-Conversion Follow Trigger: Compel them cleanly to follow the Facebook page (e.g. "ऐसे ही अद्भुत ज्ञान और अनसुलझे रहस्यों के लिए पेज को अभी FOLLOW करें!")."""
-                        default_titles = [f"{topic or 'रहस्य'} का चौंकाने वाला सच {'#Reels #FacebookReels' if not is_long else ''}"]
+                        default_titles = [f"{hi_title_subj} का चौंकाने वाला सच {'#Reels #FacebookReels' if not is_long else ''}".strip()]
                     elif is_universal:
                         outro_examples = """     A. Mind-Bending Question / Open Loop: Leave a provocative question ringing in their head.
      B. Polarized Comment Debate Trigger: Challenge the viewer to comment their answer.
      C. High-Conversion Follow/Subscribe Trigger: (e.g. "ऐसे ही अद्भुत ज्ञान और अनसुलझे रहस्यों के लिए अभी FOLLOW और SUBSCRIBE करें!")."""
-                        default_titles = [f"{topic or 'रहस्य'} का चौंकाने वाला सच {'#Shorts #Reels' if not is_long else ''}"]
+                        default_titles = [f"{hi_title_subj} का चौंकाने वाला सच {'#Shorts #Reels' if not is_long else ''}".strip()]
                     else:
                         outro_examples = """     A. Mind-Bending Question / Open Loop: Leave a provocative question ringing in their head (e.g. "क्या यह पुनर्जन्म का सच्चा सबूत था, या विज्ञान का सबसे बड़ा अनसुलझा रहस्य?").
      B. Polarized Comment Debate Trigger: Challenge the viewer to comment their answer (e.g. "अगर आपको इसका सच पता है तो कमेंट में 'हाँ' या 'ना' लिखकर बताएं!").
      C. High-Conversion Subscribe Trigger: Compel them cleanly to subscribe (e.g. "ऐसे ही अद्भुत ज्ञान और अनसुलझे रहस्यों के लिए चैनल को अभी SUBSCRIBE करें!")."""
-                        default_titles = [f"{topic or 'रहस्य'} का चौंकाने वाला सच {'#Shorts' if not is_long else ''}"]
+                        default_titles = [f"{hi_title_subj} का चौंकाने वाला सच {'#Shorts' if not is_long else ''}".strip()]
 
                     default_pinned = "क्या आपको लगता है कि यह सच हो सकता है? अपनी राय कमेंट में ज़रूर बताएं! 👇"
 
@@ -636,15 +702,27 @@ Output STRICT JSON with these keys:
                     fb_tags = ["#Reels", "#FacebookReels", "#ViralReels", "#Trending", "#Facts"]
                     yt_tags = ["#Shorts", "#Mystery", "#Viral"] if not is_long else ["#Documentary", "#Mystery", "#History", "#Facts"]
 
+                    from autotube.utils.title_utils import format_youtube_title, truncate_at_word_boundary
+                    raw_titles = data.get("titles") or default_titles
+                    clean_titles = [
+                        (
+                            truncate_at_word_boundary(str(t), 100)
+                            if (is_fb or is_long)
+                            else format_youtube_title(str(t), is_short=True)
+                        )
+                        for t in raw_titles
+                        if str(t).strip()
+                    ] or default_titles
+
                     return {
                         "success": True,
                         "full_narration": narration,
                         "enhanced_script": narration,
-                        "title": (data.get("titles") or default_titles)[0],
+                        "title": clean_titles[0],
                         "hook": data.get("hook", ""),
                         "body": data.get("body", ""),
                         "cliffhanger": data.get("cliffhanger", ""),
-                        "titles": data.get("titles", default_titles),
+                        "titles": clean_titles,
                         "pinned_comment": data.get("pinned_comment", default_pinned),
                         "tags": data.get("tags", fb_tags if is_fb else yt_tags),
                         "word_count": word_count,
@@ -659,22 +737,101 @@ Output STRICT JSON with these keys:
         # Instant Smart Story Fallback (0ms, 100% complete story)
         return self._generate_smart_fallback_story(raw_input, topic=topic, language=language, is_long=is_long, target_platform=target_platform)
 
-    def generate_voice_audition(self, voice_id: str, sample_text: Optional[str] = None) -> Path:
-        """Generate a 3-second audio sample for the user to audition in browser."""
-        v_clean = (voice_id or "").strip()
-        output_file = TEMP_DIR / f"audition_{v_clean}_{int(time.time())}.mp3"
-        TEMP_DIR.mkdir(parents=True, exist_ok=True)
+    def generate_voice_audition(
+        self,
+        voice_id: str,
+        sample_text: Optional[str] = None,
+        echo: int = 0,
+        dynamics: str = "off",
+        model_id: Optional[str] = None,
+        eq_mode: str = "clean",
+        language: str = "auto",
+    ) -> Path:
+        """Generate an audio sample across Cloned, ElevenLabs v3/v2, Gemini Clean/Noir, or Edge voices."""
+        import re
+        from autotube.voice.audio_effects import apply_voice_echo
+        from autotube.voice.dynamic_director import normalize_dynamics_mode, synthesize_dynamic_narration
+        from autotube.voice.gemini_tts import GeminiTTSEngine, is_gemini_voice_id
+        from autotube.voice.tts_engine import is_explicit_elevenlabs_voice
+        from autotube.voice.voice_cloner import VoiceCloneEngine, is_cloned_voice_id
 
-        if v_clean.lower() in ("charon", "puck", "aoede", "kore", "fenrir"):
-            from autotube.voice.gemini_tts import GeminiTTSEngine
-            gemini_tts = GeminiTTSEngine()
-            sample = sample_text or "ब्रह्मांड के दिव्य और अनसुलझे रहस्यों में आपका स्वागत है।"
-            res = gemini_tts.synthesize(text=sample, output_audio_path=output_file, voice=v_clean.capitalize())
+        v_clean = (voice_id or "").strip()
+        safe_slug = re.sub(r"[^a-zA-Z0-9_-]", "_", v_clean or "voice")
+        output_file = TEMP_DIR / f"audition_{safe_slug}_{int(time.time())}.mp3"
+        TEMP_DIR.mkdir(parents=True, exist_ok=True)
+        dyn_mode = normalize_dynamics_mode(dynamics)
+        want_clean = str(eq_mode or "clean").strip().lower() == "clean"
+        is_hi_sample = (
+            str(language or "").lower().startswith("hi")
+            or any("\u0900" <= c <= "\u097f" for c in (sample_text or ""))
+            or v_clean.lower() in ("akashvani", "madhur", "swara")
+        )
+
+        if dyn_mode != "off":
+            default_sample = (
+                "[high] ध्यान से सुनो... असली ताकत शोर मचाने में नहीं, खामोशी में होती है। [/high] [pause:0.45] "
+                "[whisper] लोग आपकी चुप्पी से सबसे ज़्यादा डरते हैं। [/whisper]"
+                if is_hi_sample
+                else "[high] Most people talk too much. [/high] [pause:0.4] [whisper] Listen closely to what silence reveals. [/whisper] [pause:0.45] [high] Never reveal your next move. [/high]"
+            )
+            res = synthesize_dynamic_narration(
+                text=(sample_text or "").strip() or default_sample,
+                output_audio_path=output_file,
+                voice=v_clean or "Charon",
+                dynamics_mode=dyn_mode,
+                language="hi" if is_hi_sample else "auto",
+                base_style="clean" if want_clean else None,
+            )
+            apply_voice_echo(res.audio_path, echo)
+            return res.audio_path
+
+        default_text = (
+            (sample_text or "").strip()
+            or (
+                "असली ताकत शोर मचाने में नहीं होती... बल्कि उस खामोशी में होती है जब पूरा कमरा आपको ध्यान से सुनता है।"
+                if is_hi_sample
+                else "They never respected your kindness. They only understand the moment you speak with calm certainty."
+            )
+        )
+
+        if is_cloned_voice_id(v_clean):
+            cloner = VoiceCloneEngine(default_voice=v_clean)
+            res = cloner.synthesize(
+                text=default_text,
+                output_audio_path=output_file,
+                voice=v_clean,
+                language="hi" if is_hi_sample else "en",
+                allow_fallback=True,
+            )
+            apply_voice_echo(res.audio_path, echo)
+            return res.audio_path
+
+        if is_explicit_elevenlabs_voice(v_clean):
+            tts = TTSEngine(default_voice=v_clean)
+            res = tts.synthesize(
+                text=default_text,
+                output_audio_path=output_file,
+                voice=v_clean,
+                model_id=model_id,
+                style="clean" if want_clean else None,
+            )
+            apply_voice_echo(res.audio_path, echo)
+            return res.audio_path
+
+        if is_gemini_voice_id(v_clean):
+            gemini_tts = GeminiTTSEngine(default_voice=v_clean)
+            gemini_tts.synthesize(
+                text=default_text,
+                output_audio_path=output_file,
+                voice=v_clean,
+                style="clean" if want_clean else None,
+            )
+            apply_voice_echo(output_file, echo)
             return output_file
 
-        text = sample_text or "This is a live preview of your selected AI narrator voice."
-        tts = TTSEngine(default_voice=voice_id)
-        res = tts.synthesize(text=text, output_audio_path=output_file, voice=voice_id)
+        tts = TTSEngine(default_voice=v_clean)
+        res = tts.synthesize(text=default_text, output_audio_path=output_file, voice=v_clean)
+        apply_voice_echo(res.audio_path, echo)
         return res.audio_path
 
     def _extract_visual_search_query(self, sentence: str, topic: str, scene_idx: int) -> str:
@@ -709,7 +866,8 @@ Output STRICT JSON with these keys:
             (("space", "antariksh", "अंतरिक्ष", "brahmand", "ब्रह्मांड", "galaxy", "सौर मंडल", "solar system", "universe", "cosmos", "stars", "तारे"), "deep space galaxy"),
             (("earth", "dharati", "धरती", "पृथ्वी", "planet", "ग्रह", "neela grah"), "planet earth space"),
             (("ocean", "samundar", "समुद्र", "सागर", "sea", "underwater", "trench"), "dark deep ocean abyss"),
-            (("brain", "dimag", "दिमाग", "मस्तिष्क", "mind", "psychology", "soch", "सोच"), "human brain neural networks glowing"),
+            (("झूठ", "lying", "lie detector", "polygraph", "deception", "fbi", "एफबीआई", "interrogation", "मांसपेश", "सूक्ष्म कंपन", "micro-expression", "चेहरे के भाव", "नाक की मांसपेश"), "detective interrogation serious face closeup"),
+            (("brain", "dimag", "दिमाग", "मस्तिष्क", "mind", "psychology", "मनोविज्ञान", "बॉडी लैंग्वेज", "body language", "soch", "सोच"), "human brain neural networks glowing"),
             (("mahabharat", "महाभारत", "kurukshetra", "कुरुक्षेत्र", "pandav", "पांडव", "kaurav", "कौरव", "yuddh", "युद्ध", "battlefield", "warrior", "sena", "सेना", "hathiyar", "teer", "talwar"), "ancient battlefield warriors dramatic"),
             (("dwarka", "द्वारका", "submerged", "underwater city", "doobi", "डूबी", "samudra", "समुद्र तट"), "underwater ancient ruins submerged city"),
             (("ramayan", "रामायण", "ram", "राम", "shri ram", "hanuman", "हनुमान", "ayodhya", "अयोध्या", "setu", "सेतु"), "ancient stone temple ruins dramatic"),
@@ -721,8 +879,6 @@ Output STRICT JSON with these keys:
             (("crowd", "bheed", "भीड़", "station", "train", "ट्रेन", "रेल"), "vintage crowd busy street 1930s"),
             (("police", "police station", "fir", "detective", "khooni", "crime scene", "murder case", "khoon", "हत्या"), "vintage detective crime investigation papers"),
             (("vastu", "वास्तु", "shastra", "शास्त्र", "architecture", "वास्तुकला", "energy grid", "ऊर्जा"), "ancient temple sacred geometry architecture"),
-            (("scientist", "वैज्ञानिक", "research", "shodh", "शोध", "jaanch", "जांच", "khulaasa", "खुलासा"), "archaeologists examining ancient artifacts"),
-            (("vibration", "कंपन", "frequency", "dhwani", "ध्वनि", "tarang", "तरंग"), "ancient temple stone carvings acoustics"),
             (("raja", "राजा", "samrat", "सम्राट", "maharaja", "महाराजा", "empire", "rajya", "राज्य", "chola", "maurya", "gupta"), "ancient indian royal palace throne"),
             (("monolithic", "single rock", "pahad", "पहाड़", "chattan", "चट्टान", "tarasha", "तराशा"), "ancient monolithic rock cut temple"),
             (("alien", "ufo", "roswell", "एलियन"), "flying saucer ufo crash site vintage"),
@@ -733,6 +889,33 @@ Output STRICT JSON with these keys:
         for triggers, query in mappings:
             if any(k in s_lower for k in triggers):
                 return query
+
+        # Context-aware science / research / vibration checks (never force archaeology on psychology/modern topics!)
+        is_ancient_ctx = any(
+            k in t_lower or k in s_lower for k in (
+                "pyramid", "पिरामिड", "egypt", "मिस्र", "giza", "temple", "mandir", "मंदिर",
+                "ancient", "prachin", "प्राचीन", "itihas", "इतिहास", "archaeol", "harappa", "कक्ष", "chamber"
+            )
+        )
+        is_mind_ctx = any(
+            k in t_lower or k in s_lower for k in (
+                "brain", "dimag", "दिमाग", "psychology", "मनोविज्ञान", "mind", "soch",
+                "झूठ", "lying", "lie", "deception", "fbi", "एफबीआई", "interrogation",
+                "मांसपेश", "चेहर", "नाक", "पलक", "body language", "बॉडी लैंग्वेज", "हावभाव"
+            )
+        )
+        if any(k in s_lower for k in ("scientist", "वैज्ञानिक", "research", "shodh", "शोध", "jaanch", "जांच", "khulaasa", "खुलासा")):
+            if is_ancient_ctx and not is_mind_ctx:
+                return "archaeologists examining ancient artifacts"
+            if is_mind_ctx:
+                return "psychology researcher analyzing human behavior"
+            return "scientist laboratory research"
+        if any(k in s_lower for k in ("vibration", "कंपन", "कम्पन", "frequency", "dhwani", "ध्वनि", "tarang", "तरंग")):
+            if is_ancient_ctx and not is_mind_ctx:
+                return "ancient temple stone carvings acoustics"
+            if is_mind_ctx:
+                return "serious human face closeup expression"
+            return "sound frequency waves"
 
         # Fine-grained science concepts need distinct visual searches.
         if any(k in s_lower for k in ("nasa", "chandra", "perseus", "galaxy cluster")):
@@ -765,8 +948,14 @@ Output STRICT JSON with these keys:
             "itihas", "इतिहास", "prachin", "प्राचीन", "purana", "पुराण", "dwarka", "द्वारका", "kailasa", "कैलाश",
             "archaeol", "vastu", "वास्तु", "shastra", "शास्त्र", "ashoka", "अशोक", "harappa", "हड़प्पा", "vedic", "वैदिक", "ved", "वेद", "bharat", "भारत"
         ))
+        is_mind_genre = any(
+            k in t_lower or k in s_lower for k in (
+                "brain", "dimag", "दिमाग", "psychology", "मनोविज्ञान", "mind", "soch",
+                "झूठ", "lying", "lie", "deception", "fbi", "एफबीआई", "interrogation",
+                "मांसपेश", "चेहर", "नाक", "पलक", "body language", "बॉडी लैंग्वेज", "हावभाव", "व्यवहार", "behavior"
+            )
+        )
         is_ocean_genre = any(k in t_lower or k in s_lower for k in ("ocean", "samundar", "समुद्र", "sea", "trench", "underwater", "abyss"))
-        is_mind_genre = any(k in t_lower or k in s_lower for k in ("brain", "dimag", "दिमाग", "psychology", "mind", "soch"))
 
         if is_comedy_genre:
             comedy_fallbacks = [
@@ -784,6 +973,14 @@ Output STRICT JSON with these keys:
                 "deep space nebula glowing",
             ]
             return genre_fallbacks[scene_idx % len(genre_fallbacks)]
+        if is_mind_genre and not is_ancient_history:
+            mind_fallbacks = [
+                "detective interrogation room dark",
+                "serious person face closeup dark lighting",
+                "close up human eye reflection",
+                "human brain neural networks glowing",
+            ]
+            return mind_fallbacks[scene_idx % len(mind_fallbacks)]
         if is_ancient_history:
             genre_fallbacks = [
                 "ancient stone temple ruins dramatic",
@@ -826,7 +1023,7 @@ Output STRICT JSON with these keys:
                 f"3. Style: Unreal Engine 5.4 3D hyperrealistic CGI, Octane Render 8k, Panavision 70mm, volumetric lighting.\n"
                 f"4. Maximum 35 words. Return ONLY the plain prompt text, no quotes, no labels."
             )
-            for m in ("gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite"):
+            for m in ("gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemma-4-26b-a4b-it"):
                 try:
                     resp = client.models.generate_content(model=m, contents=prompt_instruction)
                     if resp and resp.text and len(resp.text.strip()) > 15:
@@ -1341,7 +1538,8 @@ Output STRICT JSON:
 
         # Case 9: Dynamic Topic Expander for ANY custom topic/thought typed by user
         else:
-            topic_clean = cleaned_raw[:60]
+            from autotube.utils.title_utils import truncate_at_word_boundary
+            topic_clean = truncate_at_word_boundary(cleaned_raw, 60)
             opt_script = (
                 f"प्राचीन सनातन शास्त्रों और उपनिषदों ने '{topic_clean}' को लेकर एक ऐसा अलौकिक और क्रांतिकारी रहस्य उजागर किया है, जो आपकी पूरी सोच को बदल कर रख देगा! "
                 f"शास्त्रों और नीतिग्रंथों का स्पष्ट मत है कि जब कोई सच्चा साधक {topic_clean} के वास्तविक सत्य को समझ लेता है, तो उसके जीवन के सारे संशय और भय सदा के लिए समाप्त हो जाते हैं। "
@@ -1632,7 +1830,7 @@ Return ONLY a JSON list of scene objects matching this structure:
         script_text: str,
         title: str,
         voice: str = "Charon",
-        voice_speed: float = 1.05,
+        voice_speed: float = 0.90,
         bgm_filename: Optional[str] = None,
         bgm_volume: float = 0.03,
         subtitle_style_id: str = "hormozi",
@@ -1648,6 +1846,8 @@ Return ONLY a JSON list of scene objects matching this structure:
         target_platform: str = "youtube",
         character_name: Optional[str] = None,
         source_video_url: Optional[str] = None,
+        voice_echo: int = 0,
+        voice_dynamics: str = "off",
     ) -> Dict[str, Any]:
         """Render complete custom Short (9:16) or Long (16:9) video matching user script, voice, BGM, and visual choices."""
         slug = sanitize_filename(title or "custom_video")
@@ -1707,8 +1907,24 @@ Return ONLY a JSON list of scene objects matching this structure:
             print_warning(f"Disk space check could not determine free space: {e}")
 
         # Build a stable scene contract before any TTS or visual acquisition.
-        active_script = script_text.strip()
+        from autotube.voice.dynamic_director import (
+            normalize_dynamics_mode,
+            strip_delivery_tags,
+            synthesize_dynamic_narration,
+        )
+
+        dyn_mode = normalize_dynamics_mode(voice_dynamics)
+        raw_tagged_script = script_text.strip()
+        active_script = strip_delivery_tags(raw_tagged_script) or raw_tagged_script
         has_user_scenes = bool(scenes and isinstance(scenes, list) and len(scenes) > 0)
+        if has_user_scenes:
+            raw_scene_blob = " ".join(str(s.get("narration", "")).strip() for s in (scenes or []) if str(s.get("narration", "")).strip())
+            if raw_scene_blob:
+                raw_tagged_script = raw_scene_blob
+            scenes = [
+                {**s, "narration": strip_delivery_tags(str(s.get("narration", "")))} if isinstance(s, dict) and "narration" in s else s
+                for s in (scenes or [])
+            ]
 
         # Smart Language Engine: Auto-detect English script if passed language was 'hi'
         has_devanagari = any("\u0900" <= ch <= "\u097f" for ch in active_script)
@@ -1734,7 +1950,8 @@ Return ONLY a JSON list of scene objects matching this structure:
             print_info(f"Input script has {len(active_script.split())} words. Auto-condensing for 56s Shorts limit...")
             condensed = self.condense_script_for_shorts(active_script, language=language, max_words=140)
             if condensed:
-                active_script = condensed
+                active_script = strip_delivery_tags(condensed)
+                raw_tagged_script = active_script
 
         max_scene_count = 50 if (is_long or is_vedic_granth_mode) else (max(len(scenes), 10) if has_user_scenes else 10)
         scene_specs = self._prepare_scene_specs(
@@ -1761,6 +1978,7 @@ Return ONLY a JSON list of scene objects matching this structure:
                 else:
                     cta_addon = "सच जानने की हिम्मत रखने वाले अभी सब्सक्राइब करें, क्योंकि पार्ट 2 इससे भी ज़्यादा चौंकाने वाला है!"
                 active_script = f"{active_script} {cta_addon}".strip()
+                raw_tagged_script = f"{raw_tagged_script} [high] {cta_addon} [/high]".strip()
                 if scene_specs:
                     scene_specs[-1]["narration"] = f"{scene_specs[-1]['narration']} {cta_addon}".strip()
                 print_info("Auto Viral Booster: Injected 1 clean Subscribe & Like CTA.")
@@ -1821,14 +2039,37 @@ Return ONLY a JSON list of scene objects matching this structure:
         voice_audio = TEMP_DIR / f"{slug}_voice.mp3"
         rate_str = f"+{int(round((voice_speed - 1.0) * 100))}%" if voice_speed >= 1.0 else f"-{int(round((1.0 - voice_speed) * 100))}%"
         tts = TTSEngine(default_voice=selected_voice, rate=rate_str)
-        tts_res = tts.synthesize(
-            text=active_script,
-            output_audio_path=voice_audio,
-            voice=selected_voice,
-            rate=rate_str,
-            scenes=scene_specs,
-            allow_unconstrained_duration=(is_long or is_vedic_granth_mode or is_fb),
-        )
+        if dyn_mode != "off":
+            from autotube.voice.voice_cloner import is_cloned_voice_id
+            from autotube.voice.tts_engine import is_explicit_elevenlabs_voice
+            from autotube.voice.gemini_tts import is_gemini_voice_id
+            use_native_dyn = (
+                is_cloned_voice_id(selected_voice)
+                or is_explicit_elevenlabs_voice(selected_voice)
+                or is_gemini_voice_id(selected_voice)
+                or selected_voice.lower().startswith("voicestudio")
+            )
+            tts_res = synthesize_dynamic_narration(
+                text=raw_tagged_script or active_script,
+                output_audio_path=voice_audio,
+                voice=selected_voice,
+                dynamics_mode=dyn_mode,
+                language=language or "auto",
+                title=title,
+                base_rate=rate_str,
+                scenes=scene_specs,
+                allow_unconstrained_duration=(is_long or is_vedic_granth_mode or is_fb),
+                synth_callable=None if use_native_dyn else tts.synthesize,
+            )
+        else:
+            tts_res = tts.synthesize(
+                text=active_script,
+                output_audio_path=voice_audio,
+                voice=selected_voice,
+                rate=rate_str,
+                scenes=scene_specs,
+                allow_unconstrained_duration=(is_long or is_vedic_granth_mode or is_fb),
+            )
         total_duration = tts_res.duration_seconds
 
         # Universal Shorts Duration Clamp: Guarantee final video strictly complies with <60s YouTube Shorts feed cutoff
@@ -1847,29 +2088,48 @@ Return ONLY a JSON list of scene objects matching this structure:
         elif is_vedic_granth_mode:
             print_info(f"🕉️ [Vedic Studio Duration Guard] Unconstrained duration active: Preserving full speech duration ({total_duration:.1f}s, {len(scene_specs)} scenes).")
 
+        from autotube.voice.audio_effects import apply_voice_echo, normalize_echo_level
+
+        if normalize_echo_level(voice_echo) > 0 and tts_res.audio_path and tts_res.audio_path.exists():
+            apply_voice_echo(tts_res.audio_path, voice_echo)
+            print_info(f"🔊 Studio Voice Echo applied: {normalize_echo_level(voice_echo)}%")
+
         if progress_callback: progress_callback(30, "Resolving and mixing Background Music (BGM)...")
 
-        # 2. Select & Mix BGM (Guaranteed file check to avoid directory errors)
+        # 2. Select & Mix BGM (Match full script & title on 'auto', respect 'none')
         mixed_audio = TEMP_DIR / f"{slug}_mixed.mp3"
         bgm_path = None
         if bgm_filename and bgm_filename != "none":
-            cat_tracks = self.bgm_manager.get_music_tracks(category=bgm_filename)
-            if cat_tracks:
-                bgm_path = random.choice(cat_tracks)
-                print_info(f"Custom Video: Selected category BGM '{bgm_filename}': {bgm_path.name}")
+            if bgm_filename == "auto":
+                bgm_path = self.bgm_manager.get_music_for_subject(
+                    niche=title or "auto",
+                    topic=f"{title} {active_script[:400]}",
+                )
             else:
-                audio_dir = PROJECT_ROOT / "assets" / "audio"
-                found = [f for f in audio_dir.rglob(f"*{bgm_filename}*") if f.is_file() and f.suffix in (".mp3", ".wav")]
-                if found:
-                    bgm_path = found[0]
-                    print_info(f"Custom Video: Found BGM audio file: {bgm_path.name}")
+                cat_tracks = self.bgm_manager.get_music_tracks(category=bgm_filename)
+                if cat_tracks:
+                    bgm_path = random.choice(cat_tracks)
+                    print_info(f"Custom Video: Selected category BGM '{bgm_filename}': {bgm_path.name}")
+                else:
+                    audio_dir = PROJECT_ROOT / "assets" / "audio"
+                    found = [f for f in audio_dir.rglob(f"*{bgm_filename}*") if f.is_file() and f.suffix in (".mp3", ".wav")]
+                    if found:
+                        bgm_path = found[0]
+                        print_info(f"Custom Video: Found BGM audio file: {bgm_path.name}")
+                    else:
+                        bgm_path = self.bgm_manager.get_music_for_subject(
+                            niche=bgm_filename,
+                            topic=f"{title} {active_script[:400]}",
+                        )
 
         self.bgm_manager.mix_voice_and_music(
             voice_path=tts_res.audio_path,
             output_mixed_path=mixed_audio,
             music_path=bgm_path,
-            music_volume=bgm_volume,
+            music_volume=0.0 if bgm_filename == "none" else bgm_volume,
             include_whoosh=not is_long,
+            niche=title,
+            topic=f"{title} {active_script[:300]}",
         )
 
         # 3. Real-incident archive access is resolved per narration scene.
@@ -1980,16 +2240,23 @@ Return ONLY a JSON list of scene objects matching this structure:
                             if len(vids) < 2 and is_vert:
                                 vids.extend(pv.search_videos(query=pex_q, orientation="", per_page=15))
 
+                            used_vedic_ids = getattr(self, "_active_vedic_used_ids", set())
                             already_used_files = {p.name for p in scene_assets_by_scene.values() if p}
                             for pick in vids:
+                                p_vid_id = str(pick.get("id") or "")
+                                if p_vid_id and f"pexels_{p_vid_id}" in used_vedic_ids:
+                                    continue
                                 query_hash = hashlib.md5(f"{pex_q}_{pick['id']}".encode()).hexdigest()[:10]
                                 safe_name = re.sub(r'[^a-zA-Z0-9_]', '', pex_q.lower().replace(" ", "_"))[:30]
                                 cache_path = PEXELS_CACHE_DIR / f"vedic_{safe_name}_{idx}_{query_hash}.mp4"
-                                if cache_path.name in already_used_files:
+                                if cache_path.name in already_used_files or any(query_hash in fn for fn in already_used_files):
                                     continue
                                 downloaded_vid = pv.download_video(pick["download_url"], cache_path)
                                 if downloaded_vid and downloaded_vid.exists() and downloaded_vid.stat().st_size > 50000:
                                     acquired_video = downloaded_vid
+                                    if p_vid_id:
+                                        used_vedic_ids.add(f"pexels_{p_vid_id}")
+                                        self._active_vedic_used_ids = used_vedic_ids
                                     print_success(f"   🕉️ [Authentic 4K Video] Scene {idx+1} matched sacred stock video: '{pex_q}' ({downloaded_vid.name})")
                                     break
                     except Exception as vid_err:
@@ -2002,12 +2269,16 @@ Return ONLY a JSON list of scene objects matching this structure:
                             pv = PexelsVideoFetcher()
                             if pv.is_configured():
                                 photo_results = pv.search_photos(query=pex_q, orientation="portrait" if is_vert else "landscape", per_page=10)
+                                used_vedic_ids = getattr(self, "_active_vedic_used_ids", set())
                                 already_used_files = {p.name for p in scene_assets_by_scene.values() if p}
                                 for p_cand in photo_results:
+                                    p_cid = str(p_cand.get("id") or "")
+                                    if p_cid and f"pexels_photo_{p_cid}" in used_vedic_ids:
+                                        continue
                                     p_hash = hashlib.md5(f"{pex_q}_{p_cand['id']}".encode()).hexdigest()[:10]
                                     safe_name = re.sub(r'[^a-zA-Z0-9_]', '', pex_q.lower().replace(" ", "_"))[:30]
                                     p_cache = PEXELS_CACHE_DIR / f"vedic_{safe_name}_{idx}_{p_hash}.jpg"
-                                    if p_cache.name in already_used_files:
+                                    if p_cache.name in already_used_files or any(p_hash in fn for fn in already_used_files):
                                         continue
                                     try:
                                         resp = requests.get(p_cand["download_url"], timeout=20)
@@ -2015,6 +2286,9 @@ Return ONLY a JSON list of scene objects matching this structure:
                                             with open(p_cache, "wb") as f:
                                                 f.write(resp.content)
                                             photo_asset = p_cache
+                                            if p_cid:
+                                                used_vedic_ids.add(f"pexels_photo_{p_cid}")
+                                                self._active_vedic_used_ids = used_vedic_ids
                                             print_success(f"   🕉️ [Authentic Spiritual Photo] Acquired for Scene {idx+1}: '{pex_q}'")
                                             break
                                     except Exception:
@@ -2344,6 +2618,9 @@ Return ONLY a JSON list of scene objects matching this structure:
                         )
                         if not candidate:
                             continue
+                        if multi_agg._is_asset_hash_used(Path(candidate)) or has_duplicate_file_content(Path(candidate), scene_assets_by_scene.values()):
+                            print_warning(f"   ♻️ Skipping duplicate stock clip across scenes/runs for Scene {idx+1}: {Path(candidate).name}")
+                            continue
                         qa = multi_agg.visual_quality_gate.verify(
                             candidate,
                             sentence,
@@ -2358,6 +2635,7 @@ Return ONLY a JSON list of scene objects matching this structure:
                             qa["confidence"] = 80
                             qa["coverage"] = 75
                         if qa.get("accepted"):
+                            multi_agg._record_asset_fingerprint(Path(candidate), label="PexelsFallback")
                             acquired_video = candidate
                             qa_approved = True
                             print_success(
@@ -2443,11 +2721,12 @@ Return ONLY a JSON list of scene objects matching this structure:
                             safe_v = pexels.get_scene_video(search_query=q_cand, orientation=orientation, scene_index=idx)
                             if not safe_v or not safe_v.exists() or safe_v.stat().st_size <= 5000:
                                 continue
-                            if safe_v.name in already_used_files:
+                            if safe_v.name in already_used_files or multi_agg._is_asset_hash_used(safe_v) or has_duplicate_file_content(safe_v, scene_assets_by_scene.values()):
                                 continue
 
                             qa = multi_agg.visual_quality_gate.verify(safe_v, sentence, scene_plan)
                             if qa.get("accepted"):
+                                multi_agg._record_asset_fingerprint(safe_v, label="FailSafe")
                                 acquired_video = safe_v
                                 print_success(f"   ✅ [Fail-Safe Video] Scene {idx+1} acquired QA-verified motion footage: {safe_v.name}")
                                 if progress_callback:
@@ -2457,6 +2736,7 @@ Return ONLY a JSON list of scene objects matching this structure:
                                     )
                                 break
                             elif not qa.get("violations"):
+                                multi_agg._record_asset_fingerprint(safe_v, label="ThematicFallback")
                                 acquired_video = safe_v
                                 print_info(f"   🎬 [Thematic Fallback] Scene {idx+1} covered with atmospheric genre footage: {safe_v.name}")
                                 if progress_callback:
@@ -2495,14 +2775,16 @@ Return ONLY a JSON list of scene objects matching this structure:
                             character_hint=char_hint
                         )
                         if acquired_yt and acquired_yt.exists() and acquired_yt.stat().st_size > 20000:
-                            acquired_video = acquired_yt
-                            qa_approved = True
-                            print_success(f"   🛡️ [YouTube Shorts Safe] Scene {idx+1} acquired anti-copyright viral footage: {acquired_yt.name}")
-                            if progress_callback:
-                                progress_callback(
-                                    55 + int(((idx + 0.9) / max(1, len(scene_specs))) * 18),
-                                    f"🛡️ [YouTube Shorts Safe] Scene {idx+1}: {acquired_yt.name}",
-                                )
+                            if not has_duplicate_file_content(acquired_yt, scene_assets_by_scene.values()) and not multi_agg._is_asset_hash_used(acquired_yt):
+                                multi_agg._record_asset_fingerprint(acquired_yt, label="YouTubeFallback")
+                                acquired_video = acquired_yt
+                                qa_approved = True
+                                print_success(f"   🛡️ [YouTube Shorts Safe] Scene {idx+1} acquired anti-copyright viral footage: {acquired_yt.name}")
+                                if progress_callback:
+                                    progress_callback(
+                                        55 + int(((idx + 0.9) / max(1, len(scene_specs))) * 18),
+                                        f"🛡️ [YouTube Shorts Safe] Scene {idx+1}: {acquired_yt.name}",
+                                    )
                     except Exception as yt_err:
                         print_warning(f"   ⚠️ YouTube Shorts fallback notice: {yt_err}")
 
@@ -2723,6 +3005,25 @@ Return ONLY a JSON list of scene objects matching this structure:
                     target_platform=target_platform,
                 )
 
+                if (target_platform or "").strip().lower() in ("universal", "both") and not is_long and not is_vedic_granth_mode and unsubtitled_video.exists():
+                    fb_out = final_video_path.with_name(f"{final_video_path.stem}_fb.mp4")
+                    fb_badge = PROJECT_ROOT / "assets" / "fb_follow_like_banner.png"
+                    try:
+                        burn_subtitles(
+                            input_video=unsubtitled_video,
+                            subtitles_file=tts_res.subtitles_ass_path or tts_res.subtitles_srt_path,
+                            output_video=fb_out,
+                            force_style=chosen_style,
+                            hook_badge=hook_badge,
+                            subscribe_badge=fb_badge if fb_badge.exists() else None,
+                            duration=total_duration,
+                            top_hook_banner=top_hook_banner,
+                            enable_classified_badge=enable_classified_badge,
+                            target_platform="facebook",
+                        )
+                    except Exception as fb_b_err:
+                        print_warning(f"Classic dual-platform FB variant notice: {fb_b_err}")
+
             if not is_long and not is_vedic_granth_mode and not is_fb and final_video_path.exists():
                 final_media_dur = get_media_duration(final_video_path)
                 if final_media_dur >= 59.5:
@@ -2769,11 +3070,13 @@ Return ONLY a JSON list of scene objects matching this structure:
         try:
             from autotube.video.thumbnail import ThumbnailGenerator
             thumb_gen = ThumbnailGenerator()
+            clean_scene_bg = scene_videos[0] if (scene_videos and scene_videos[0].exists()) else None
             thumb_gen.generate_high_ctr_thumbnail(
                 title=final_ret_title,
                 output_path=thumb_path,
                 script_text=active_script,
                 video_path=final_video_path,
+                background_image=clean_scene_bg,
                 custom_hook_text=hook_text,
                 language=language,
                 topic_category=topic_cat,
@@ -2783,10 +3086,12 @@ Return ONLY a JSON list of scene objects matching this structure:
             print_warning(f"Could not auto-generate thumbnail: {th_err}")
             thumb_path = None
 
+        fb_out_p = final_video_path.with_name(f"{final_video_path.stem}_fb.mp4")
         return {
             "success": True,
             "video_filename": final_video_path.name,
             "video_path": str(final_video_path),
+            "fb_video_filename": fb_out_p.name if fb_out_p.exists() else None,
             "stream_url": f"/api/media/stream/{final_video_path.name}",
             "thumbnail_filename": thumb_path.name if thumb_path and thumb_path.exists() else None,
             "thumbnail_path": str(thumb_path) if thumb_path and thumb_path.exists() else None,

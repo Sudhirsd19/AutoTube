@@ -166,8 +166,17 @@ class ThumbnailGenerator:
             return None
 
         output_frame_path.parent.mkdir(parents=True, exist_ok=True)
-        # Try extracting candidate frame at 2.5s (past opening black frames / intro)
+        # Prefer mid-video frames past opening 8.5s hook banners / hero overlays when duration allows
         timestamps = ["00:00:02.500", "00:00:01.500", "00:00:04.000", "00:00:00.500"]
+        try:
+            from autotube.utils.ffmpeg_helper import get_media_duration
+            vid_dur = float(get_media_duration(video_path) or 0.0)
+            if vid_dur >= 10.5:
+                mid_a = min(vid_dur - 1.5, max(9.2, vid_dur * 0.35))
+                mid_b = min(vid_dur - 1.2, max(10.5, vid_dur * 0.50))
+                timestamps = [f"{mid_a:.3f}", f"{mid_b:.3f}", "00:00:09.200", *timestamps]
+        except Exception:
+            pass
         for ts in timestamps:
             try:
                 run_ffmpeg([

@@ -212,3 +212,89 @@ def test_status_endpoint_returns_consistent_auth_flags():
         assert "token_exists" in hi
         assert "has_token_file" in hi
 
+
+def test_uploader_custom_studio_and_dark_mindset_no_space_tag_leak_and_languages(tmp_path):
+    """Verify Dark Mindset / custom_studio English Shorts get category 24, en-US, and zero Space tag leaks."""
+    dummy_video = tmp_path / "joker_mindset_short.mp4"
+    dummy_video.write_bytes(b"x" * 10000)
+
+    uploader = YouTubeUploader(channel="english")
+    mock_service = MagicMock()
+    mock_insert = MagicMock()
+    mock_insert.next_chunk.return_value = (None, {"id": "joker_vid_1"})
+    mock_service.videos().insert.return_value = mock_insert
+
+    space_tags = {"Space", "Universe", "Cosmology", "Science Facts", "Astronomy", "Quantum Physics"}
+
+    with patch("autotube.uploader.youtube_upload.build", return_value=mock_service), \
+         patch.object(YouTubeAuth, "get_credentials", return_value=MagicMock()):
+
+        # 1. Custom Studio upload with curated Joker tags
+        uploader.upload_video(
+            video_path=dummy_video,
+            title="Why I Wear This Mask #Shorts",
+            description="Cold truth monologue.",
+            tags=["Joker", "Dark Mindset", "Shorts"],
+            channel="english",
+            content_type="custom_studio",
+        )
+        body = mock_service.videos().insert.call_args.kwargs["body"]
+        snippet = body["snippet"]
+        assert snippet["categoryId"] == "24"
+        assert snippet["defaultAudioLanguage"] == "en-US"
+        assert snippet["defaultLanguage"] == "en"
+        assert space_tags.isdisjoint(set(snippet["tags"]))
+
+        # 2. Default (non-custom_studio) Mindset Short on English channel also avoids Space tags
+        uploader.upload_video(
+            video_path=dummy_video,
+            title="Dark Psychology Of Silence #Shorts",
+            description="Human psychology breakdown.",
+            tags=["Dark Psychology", "Mindset", "Shorts"],
+            channel="english",
+        )
+        snippet2 = mock_service.videos().insert.call_args.kwargs["body"]["snippet"]
+        assert snippet2["categoryId"] == "24"
+        assert snippet2["defaultAudioLanguage"] == "en-US"
+        assert snippet2["defaultLanguage"] == "en"
+        assert space_tags.isdisjoint(set(snippet2["tags"]))
+
+        # 3. Hindi channel preserves its channels_config category (28) and hi language metadata
+        uploader.upload_video(
+            video_path=dummy_video,
+            title="अंतरिक्ष का रहस्य #Shorts",
+            description="अद्भुत जानकारी।",
+            tags=["Space Hindi", "Shorts"],
+            channel="hindi",
+        )
+        snippet_hi = mock_service.videos().insert.call_args.kwargs["body"]["snippet"]
+        assert snippet_hi["categoryId"] == "28"
+        assert snippet_hi["defaultAudioLanguage"] == "hi"
+        assert snippet_hi["defaultLanguage"] == "hi"
+
+
+def test_youtube_auth_scopes_and_backward_compatible_token_loading(tmp_path):
+    """Verify YOUTUBE_SCOPES includes force-ssl + yt-analytics while old tokens load their granted scopes."""
+    from autotube.uploader.auth import YOUTUBE_SCOPES
+
+    assert "https://www.googleapis.com/auth/youtube.force-ssl" in YOUTUBE_SCOPES
+    assert "https://www.googleapis.com/auth/yt-analytics.readonly" in YOUTUBE_SCOPES
+
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir(parents=True)
+    tok_en = cfg_dir / "token_english.json"
+    legacy_scopes = [
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube",
+    ]
+    tok_en.write_text(json.dumps({"token": "t", "refresh_token": "r", "scopes": legacy_scopes}), encoding="utf-8")
+
+    fake_creds = MagicMock(valid=True)
+    with patch("autotube.uploader.auth.PROJECT_ROOT", tmp_path), \
+         patch("autotube.uploader.auth.Credentials.from_authorized_user_file", return_value=fake_creds) as mock_from_file:
+        auth = YouTubeAuth(channel="english")
+        creds = auth.get_credentials(interactive=False)
+        assert creds is fake_creds
+        mock_from_file.assert_called_once_with(str(tok_en), legacy_scopes)
+
+

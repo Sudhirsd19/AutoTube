@@ -12,6 +12,7 @@ import json
 import time
 import hashlib
 import random
+import threading
 import requests
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Set
@@ -39,10 +40,16 @@ HTTP_HEADERS = {
 
 CANDIDATE_GEMINI_MODELS = [
     "gemini-3.1-flash-lite",
-    "gemini-3.5-flash",
+    "gemini-flash-lite-latest",
+    "gemini-3.5-flash-lite",
     "gemini-flash-latest",
-    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemma-4-26b-a4b-it",
+    "gemini-3-flash-preview",
 ]
+_QUOTA_COOLDOWN_LOCK = threading.Lock()
+_MODEL_QUOTA_COOLDOWN_UNTIL: Dict[str, float] = {}
+_QUOTA_COOLDOWN_SECONDS = 120
 
 # Blacklisted stock IDs (e.g. 95% pitch-black empty void or defective footage)
 BLACKLISTED_STOCK_IDS = {
@@ -250,6 +257,39 @@ class MultiStockAggregator:
                 print_warning(f"Could not init Gemini client in MultiStockAggregator: {e}")
         return self._gemini_client
 
+    def _call_gemini_json(self, client: Any, prompt: str, role_label: str) -> Optional[Dict[str, Any]]:
+        """Invoke Gemini text models in fallback order with 429 cooldown and fence stripping."""
+        for model in CANDIDATE_GEMINI_MODELS:
+            with _QUOTA_COOLDOWN_LOCK:
+                if time.time() < _MODEL_QUOTA_COOLDOWN_UNTIL.get(model, 0.0):
+                    continue
+            try:
+                print_info(
+                    f"   🤖 {role_label}: trying {model} (timeout {GEMINI_HTTP_TIMEOUT_MS / 1000:.0f}s)..."
+                )
+                resp = client.models.generate_content(
+                    model=model,
+                    contents=prompt,
+                    config={"response_mime_type": "application/json"},
+                )
+                if not resp or not getattr(resp, "text", None):
+                    continue
+                clean = resp.text.strip()
+                if clean.startswith("```json"):
+                    clean = clean[7:].split("```")[0].strip()
+                elif clean.startswith("```"):
+                    clean = clean[3:].split("```")[0].strip()
+                parsed = json.loads(clean)
+                if isinstance(parsed, dict):
+                    return parsed
+            except Exception as exc:
+                err_low = str(exc).lower()
+                if any(k in err_low for k in ("429", "resource_exhausted", "quota")):
+                    with _QUOTA_COOLDOWN_LOCK:
+                        _MODEL_QUOTA_COOLDOWN_UNTIL[model] = time.time() + _QUOTA_COOLDOWN_SECONDS
+                continue
+        return None
+
     # -------------------------------------------------------------
     # 1. AI VISUAL INTELLIGENCE LAYER (SCENE UNDERSTANDING & MULTI-QUERY)
     # -------------------------------------------------------------
@@ -414,7 +454,22 @@ class MultiStockAggregator:
             fallback_must_show = ["ancient stone temple ruins", "archaeological excavation site", "ancient carvings"]
             fallback_avoid += ["modern city", "cars", "office", "neon", "deep space", "spacecraft", "galaxy"]
             fallback_queries = ["ancient stone temple ruins", "ancient archaeological site", "ancient ruins dramatic", "ancient battlefield warriors"]
-        elif any(k in s_lower or k in t_lower for k in ("brain", "dimag", "mind", "psychology", "soch", "memory")):
+        elif any(k in s_lower for k in ("sleep", "sleeping", "asleep", "bedroom", "नींद", "सोते", "बिस्तर", "सपना")):
+            fallback_subject = "person sleeping in bed at night"
+            fallback_must_show = ["person sleeping", "bed", "bedroom"]
+            fallback_avoid += ["cartoon", "party", "beach"]
+            fallback_queries = ["person sleeping in bed", "sleeping night bedroom", "person asleep dream"]
+        elif any(k in s_lower for k in ("blink", "blinking", "eyelid", "पलक", "पलकें", "झपक", "eye contact")):
+            fallback_subject = "person blinking eyes closeup"
+            fallback_must_show = ["human eyes", "blinking"]
+            fallback_avoid += ["cartoon", "church sermon", "outer space"]
+            fallback_queries = ["person blinking eyes closeup", "human eye pupil closeup", "eye contact face"]
+        elif any(k in s_lower for k in ("conversation", "talking", "speaker", "body language", "बातचीत", "इशारा", "वक्ता")):
+            fallback_subject = "people talking serious conversation closeup"
+            fallback_must_show = ["human speaker or conversation"]
+            fallback_avoid += ["cartoon", "church sermon", "outer space"]
+            fallback_queries = ["people talking conversation", "confident person portrait", "person listening attentive"]
+        elif any(k in s_lower for k in ("brain", "dimag", "neuron", "synapse", "subconscious", "memory", "दिमाग", "मस्तिष्क", "न्यूरॉन", "अवचेतन")):
             fallback_subject = "human brain and subconscious"
             fallback_must_show = ["glowing neural network", "brain synapses firing", "abstract thought flow"]
             fallback_avoid += ["hospital surgery", "doctor", "cartoon"]
@@ -457,8 +512,9 @@ class MultiStockAggregator:
 - NEVER include modern science laboratories, microscopes, test tubes, or scientists in lab coats, EVEN IF the narration mentions "वैज्ञानिक" (scientists) or "जांच" (investigation)! That is figurative speech; the visual MUST focus on the ancient temple, stone carvings, monument, or historical ruins!
 - NEVER include outer space, nebulas, galaxies, black holes, modern offices, smartphones, or modern city streets."""
         else:
-            genre_rules = """- Keep visuals strictly grounded in the real-world subject matter of the narration.
-- NEVER include modern office desks, smartphones, or generic talking heads."""
+            genre_rules = """- Depict the EXACT literal concrete subject and action described in Current Scene Narration above!
+- Never force unrelated metaphors (e.g. do NOT demand glowing 3D brains on a scene about sleeping in bed, blinking eyes, or people talking).
+- Avoid modern corporate office filler or phone scrolling unless explicitly mentioned."""
 
         prompt = f"""You are an elite Hollywood visual effects director and documentary scene planner.
 Story Title: "{title}"
@@ -466,8 +522,9 @@ Current Scene #{idx+1} Narration: "{scene_text}"
 
 CRITICAL LANGUAGE & CONTEXT RULES:
 - If narration is in Hindi or Devanagari script, understand the true core spoken concept in English first!
-- Anchor the visual strictly in the REAL-WORLD concrete physical subject, architecture, excavation, or artifact being described.
-- NEVER invent space/cosmic/nebula scenes for historical, temple, archaeology, or Earth-based stories!
+- Anchor the visual strictly in the REAL-WORLD concrete physical subject, person, action, architecture, or artifact described in THIS SPECIFIC SCENE.
+- NEVER overwrite a concrete scene (e.g. a person sleeping, eyes blinking, people conversing) with generic topic motifs (like glowing brains or abstract tunnels)!
+- NEVER invent space/cosmic/nebula scenes for historical, temple, archaeology, psychology, or Earth-based stories!
 
 Perform deep narrative scene understanding to find stock video B-roll that represents the ACTUAL CONCEPT spoken (not just generic filler).
 Think step-by-step:
@@ -490,119 +547,103 @@ Return STRICT JSON with keys:
 - "avoid": array of 6-8 strings to reject (e.g. ["clouds", "daylight sky", "beach", "phone", "office", "cartoon"])
 - "search_queries": array of 3-4 concise 1-3 word queries (e.g. ["black hole", "black hole space", "planet earth space", "cosmic vortex"])
 """
-        for model in CANDIDATE_GEMINI_MODELS:
-            try:
-                print_info(f"   🤖 Gemini visual planner: trying {model} (timeout {GEMINI_HTTP_TIMEOUT_MS / 1000:.0f}s)...")
-                resp = client.models.generate_content(
-                    model=model,
-                    contents=prompt,
-                    config={"response_mime_type": "application/json"},
-                )
-                if resp.text:
-                    clean = resp.text.strip()
-                    if clean.startswith("```json"):
-                        clean = clean[7:].split("```")[0].strip()
-                    elif clean.startswith("```"):
-                        clean = clean[3:].split("```")[0].strip()
-                    data = json.loads(clean)
-                    if "subject" in data and "must_show" in data and "search_queries" in data:
-                        raw_qs = data.get("search_queries", [])
-                        clean_qs = []
-                        if isinstance(raw_qs, list):
-                            for q in raw_qs:
-                                clean_w = [w for w in re.sub(r"[^a-zA-Z0-9\s]", "", str(q)).split() if w]
-                                if clean_w:
-                                    clean_qs.append(" ".join(clean_w[:3]))
+        data = self._call_gemini_json(client, prompt, "Gemini visual planner")
+        if data and "subject" in data and "must_show" in data and "search_queries" in data:
+            raw_qs = data.get("search_queries", [])
+            clean_qs = []
+            if isinstance(raw_qs, list):
+                for q in raw_qs:
+                    clean_w = [w for w in re.sub(r"[^a-zA-Z0-9\s]", "", str(q)).split() if w]
+                    if clean_w:
+                        clean_qs.append(" ".join(clean_w[:3]))
 
-                        # Check if scene text is a call-to-action / outro
-                        cta_keywords = ("comment", "subscribe", "like", "share", "jawab do", "channel ko", "agla video", "bell icon", "yes likhkar")
-                        is_cta = any(k in s_lower for k in cta_keywords)
+            # Check if scene text is a call-to-action / outro
+            cta_keywords = ("comment", "subscribe", "like", "share", "jawab do", "channel ko", "agla video", "bell icon", "yes likhkar")
+            is_cta = any(k in s_lower for k in cta_keywords)
 
-                        # Automatic Space / Black Hole Theme Reinforcement & Negative Tag Sanitization
-                        if is_space_or_black_hole:
-                            # 1. Purge accidental space/darkness words from avoid list
-                            forbidden_in_avoid = {"black", "hole", "darkness", "space", "void", "night", "shadow", "galaxy", "stars", "universe", "planet", "earth", "cosmos", "cosmic", "astronomy", "anomaly", "simulation", "nebula"}
-                            raw_avoid = [str(a).lower().strip() for a in data.get("avoid", [])]
-                            clean_avoid = [a for a in raw_avoid if not any(f in a for f in forbidden_in_avoid)]
-                            force_space_avoid = [
-                                "phone", "smartphone", "iphone", "typing", "person", "human", "face", "man", "woman",
-                                "office", "laptop", "crowd", "street", "circuit", "motherboard", "computer screen",
-                                "social media", "subscribe button", "comment icon", "desk", "indoor", "room",
-                                "smiling", "carving", "pumpkin", "mask", "headphone"
-                            ]
-                            for fa in force_space_avoid:
-                                if fa not in clean_avoid:
-                                    clean_avoid.append(fa)
-                            data["avoid"] = clean_avoid
+            # Automatic Space / Black Hole Theme Reinforcement & Negative Tag Sanitization
+            if is_space_or_black_hole:
+                # 1. Purge accidental space/darkness words from avoid list
+                forbidden_in_avoid = {"black", "hole", "darkness", "space", "void", "night", "shadow", "galaxy", "stars", "universe", "planet", "earth", "cosmos", "cosmic", "astronomy", "anomaly", "simulation", "nebula"}
+                raw_avoid = [str(a).lower().strip() for a in data.get("avoid", [])]
+                clean_avoid = [a for a in raw_avoid if not any(f in a for f in forbidden_in_avoid)]
+                force_space_avoid = [
+                    "phone", "smartphone", "iphone", "typing", "person", "human", "face", "man", "woman",
+                    "office", "laptop", "crowd", "street", "circuit", "motherboard", "computer screen",
+                    "social media", "subscribe button", "comment icon", "desk", "indoor", "room",
+                    "smiling", "carving", "pumpkin", "mask", "headphone"
+                ]
+                for fa in force_space_avoid:
+                    if fa not in clean_avoid:
+                        clean_avoid.append(fa)
+                data["avoid"] = clean_avoid
 
-                            # 2. Purge non-astronomy queries
-                            forbidden_query_words = {"comment", "icon", "subscribe", "social", "phone", "iphone", "typing", "circuit", "motherboard", "computer", "desk", "office", "person", "man", "woman"}
-                            clean_qs = [q for q in clean_qs if not any(fw in q.lower() for fw in forbidden_query_words)]
+                # 2. Purge non-astronomy queries
+                forbidden_query_words = {"comment", "icon", "subscribe", "social", "phone", "iphone", "typing", "circuit", "motherboard", "computer", "desk", "office", "person", "man", "woman"}
+                clean_qs = [q for q in clean_qs if not any(fw in q.lower() for fw in forbidden_query_words)]
 
-                            # Only the current scene can make a scene black-hole-specific.
-                            # The story title must never overwrite scene-specific Gemini queries.
-                            is_bh_specific = any(k in s_lower for k in ("black hole", "blackhole", "event horizon", "singularity", "spaghetti"))
+                # Only the current scene can make a scene black-hole-specific.
+                # The story title must never overwrite scene-specific Gemini queries.
+                is_bh_specific = any(k in s_lower for k in ("black hole", "blackhole", "event horizon", "singularity", "spaghetti"))
 
-                            if is_cta:
-                                data["subject"] = "cosmic black hole event horizon finale" if is_bh_specific else "majestic deep space galaxy finale"
-                                data["must_show"] = ["black hole", "cosmic vortex", "deep space galaxy"] if is_bh_specific else ["deep space galaxy", "planet earth space"]
-                                clean_qs = ["black hole", "cosmic vortex", "black hole space", "deep space stars"] if is_bh_specific else ["deep space galaxy", "planet earth space", "outer space cosmos"]
-                            elif is_bh_specific:
-                                if "black hole" not in [x.lower() for x in clean_qs]:
-                                    clean_qs.insert(0, "black hole")
-                                if "black hole space" not in [x.lower() for x in clean_qs]:
-                                    clean_qs.insert(1, "black hole space")
-                                if "cosmic vortex" not in [x.lower() for x in clean_qs]:
-                                    clean_qs.append("cosmic vortex")
-                            else:
-                                if "planet earth space" not in [x.lower() for x in clean_qs] and any(k in s_lower for k in ("earth", "planet", "grah", "dharati")):
-                                    clean_qs.append("planet earth space")
-                                if not any("space" in x.lower() or "galaxy" in x.lower() for x in clean_qs):
-                                    clean_qs.append("deep space galaxy")
+                if is_cta:
+                    data["subject"] = "cosmic black hole event horizon finale" if is_bh_specific else "majestic deep space galaxy finale"
+                    data["must_show"] = ["black hole", "cosmic vortex", "deep space galaxy"] if is_bh_specific else ["deep space galaxy", "planet earth space"]
+                    clean_qs = ["black hole", "cosmic vortex", "black hole space", "deep space stars"] if is_bh_specific else ["deep space galaxy", "planet earth space", "outer space cosmos"]
+                elif is_bh_specific:
+                    if "black hole" not in [x.lower() for x in clean_qs]:
+                        clean_qs.insert(0, "black hole")
+                    if "black hole space" not in [x.lower() for x in clean_qs]:
+                        clean_qs.insert(1, "black hole space")
+                    if "cosmic vortex" not in [x.lower() for x in clean_qs]:
+                        clean_qs.append("cosmic vortex")
+                else:
+                    if "planet earth space" not in [x.lower() for x in clean_qs] and any(k in s_lower for k in ("earth", "planet", "grah", "dharati")):
+                        clean_qs.append("planet earth space")
+                    if not any("space" in x.lower() or "galaxy" in x.lower() for x in clean_qs):
+                        clean_qs.append("deep space galaxy")
 
-                        elif is_ancient_history:
-                            # 1. Purge modern electronics, outer space, and literal CTA bells
-                            forbidden_in_history = {
-                                "space", "galaxy", "nebula", "black hole", "cosmic", "stars", "universe", "planet",
-                                "bell", "doorbell", "subscribe", "button", "phone", "iphone", "smartphone", "office",
-                                "laptop", "computer", "neon", "halloween", "gadget", "singing bowl", "yoga", "typing"
-                            }
-                            clean_qs = [q for q in clean_qs if not any(fw in q.lower() for fw in forbidden_in_history)]
+            elif is_ancient_history:
+                # 1. Purge modern electronics, outer space, and literal CTA bells
+                forbidden_in_history = {
+                    "space", "galaxy", "nebula", "black hole", "cosmic", "stars", "universe", "planet",
+                    "bell", "doorbell", "subscribe", "button", "phone", "iphone", "smartphone", "office",
+                    "laptop", "computer", "neon", "halloween", "gadget", "singing bowl", "yoga", "typing"
+                }
+                clean_qs = [q for q in clean_qs if not any(fw in q.lower() for fw in forbidden_in_history)]
 
-                            # 2. Add strict avoid tags
-                            force_hist_avoid = [
-                                "outer space", "galaxy", "stars", "nebula", "doorbell", "modern city", "cars",
-                                "office", "laptop", "smartphone", "modern clothes", "cartoon", "neon lighting",
-                                "halloween", "bell", "modern gadgets", "computer screen"
-                            ]
-                            raw_avoid = [str(a).lower().strip() for a in data.get("avoid", [])]
-                            clean_avoid = [a for a in raw_avoid if not any(f in a for f in ("temple", "ruins", "stone", "ancient", "carving"))]
-                            for fa in force_hist_avoid:
-                                if fa not in clean_avoid:
-                                    clean_avoid.append(fa)
-                            data["avoid"] = clean_avoid
+                # 2. Add strict avoid tags
+                force_hist_avoid = [
+                    "outer space", "galaxy", "stars", "nebula", "doorbell", "modern city", "cars",
+                    "office", "laptop", "smartphone", "modern clothes", "cartoon", "neon lighting",
+                    "halloween", "bell", "modern gadgets", "computer screen"
+                ]
+                raw_avoid = [str(a).lower().strip() for a in data.get("avoid", [])]
+                clean_avoid = [a for a in raw_avoid if not any(f in a for f in ("temple", "ruins", "stone", "ancient", "carving"))]
+                for fa in force_hist_avoid:
+                    if fa not in clean_avoid:
+                        clean_avoid.append(fa)
+                data["avoid"] = clean_avoid
 
-                            if is_cta:
-                                data["subject"] = "ancient Indian stone temple majestic sunset finale"
-                                data["must_show"] = ["ancient temple ruins", "stone temple sunset", "ancient monumental architecture"]
-                                clean_qs = ["ancient indian temple", "stone temple sunset", "ancient stone ruins"]
-                            else:
-                                if not clean_qs:
-                                    scene_hist_fallbacks = [
-                                        ["ancient indian temple", "stone temple carvings"],
-                                        ["ancient temple architecture", "ancient stone ruins"],
-                                        ["ancient archaeological excavation", "archaeological site"],
-                                        ["ancient stone carvings", "ancient temple interior"],
-                                        ["ancient sacred manuscript scroll", "ancient temple entrance"],
-                                        ["ancient indian temple sunset", "ancient monumental ruins"],
-                                    ]
-                                    clean_qs = scene_hist_fallbacks[idx % len(scene_hist_fallbacks)]
+                if is_cta:
+                    data["subject"] = "ancient Indian stone temple majestic sunset finale"
+                    data["must_show"] = ["ancient temple ruins", "stone temple sunset", "ancient monumental architecture"]
+                    clean_qs = ["ancient indian temple", "stone temple sunset", "ancient stone ruins"]
+                else:
+                    if not clean_qs:
+                        scene_hist_fallbacks = [
+                            ["ancient indian temple", "stone temple carvings"],
+                            ["ancient temple architecture", "ancient stone ruins"],
+                            ["ancient archaeological excavation", "archaeological site"],
+                            ["ancient stone carvings", "ancient temple interior"],
+                            ["ancient sacred manuscript scroll", "ancient temple entrance"],
+                            ["ancient indian temple sunset", "ancient monumental ruins"],
+                        ]
+                        clean_qs = scene_hist_fallbacks[idx % len(scene_hist_fallbacks)]
 
-                        if clean_qs:
-                            data["search_queries"] = clean_qs[:4]
-                            return data
-            except Exception:
-                continue
+            if clean_qs:
+                data["search_queries"] = clean_qs[:4]
+                return data
 
         return fallback_plan
 
@@ -1134,34 +1175,19 @@ Output STRICT JSON with:
 - "visual_coverage_percent": 0-100 rating
 - "reason": brief 1-sentence reason
 """
-                for model in CANDIDATE_GEMINI_MODELS:
-                    try:
-                        print_info(f"   🤖 Gemini semantic ranker: trying {model} (timeout {GEMINI_HTTP_TIMEOUT_MS / 1000:.0f}s)...")
-                        resp = client.models.generate_content(
-                            model=model,
-                            contents=prompt,
-                            config={"response_mime_type": "application/json"},
-                        )
-                        if resp.text:
-                            clean = resp.text.strip()
-                            if clean.startswith("```json"):
-                                clean = clean[7:].split("```")[0].strip()
-                            elif clean.startswith("```"):
-                                clean = clean[3:].split("```")[0].strip()
-                            eval_data = json.loads(clean)
-                            best_idx = int(eval_data.get("best_index", 1)) - 1
-                            if 0 <= best_idx < len(top_candidates):
-                                winner = top_candidates[best_idx]
-                                winner["ai_reason"] = eval_data.get("reason", "")
-                                winner["ai_confidence"] = int(eval_data.get("confidence_score", winner["score"]))
-                                winner["ai_coverage"] = int(eval_data.get("visual_coverage_percent", winner.get("visual_coverage_pct", 50)))
-                                if winner["ai_confidence"] < 35 and winner["ai_coverage"] < 20:
-                                    print_warning(f"   ⚠️ AI ranker rejected all candidates (best candidate '{winner['title'][:35]}' had confidence {winner['ai_confidence']}%, coverage {winner['ai_coverage']}%).")
-                                    return None
-                                print_info(f"   🎯 [Semantic Ranker Pick] Candidate #{best_idx+1} from {winner['source']}: '{winner['title']}' (Confidence: {winner['ai_confidence']}%, Coverage: {winner['ai_coverage']}%)")
-                                return winner
-                    except Exception:
-                        continue
+                eval_data = self._call_gemini_json(client, prompt, "Gemini semantic ranker")
+                if eval_data:
+                    best_idx = int(eval_data.get("best_index", 1)) - 1
+                    if 0 <= best_idx < len(top_candidates):
+                        winner = top_candidates[best_idx]
+                        winner["ai_reason"] = eval_data.get("reason", "")
+                        winner["ai_confidence"] = int(eval_data.get("confidence_score", winner["score"]))
+                        winner["ai_coverage"] = int(eval_data.get("visual_coverage_percent", winner.get("visual_coverage_pct", 50)))
+                        if winner["ai_confidence"] < 35 and winner["ai_coverage"] < 20:
+                            print_warning(f"   ⚠️ AI ranker rejected all candidates (best candidate '{winner['title'][:35]}' had confidence {winner['ai_confidence']}%, coverage {winner['ai_coverage']}%).")
+                            return None
+                        print_info(f"   🎯 [Semantic Ranker Pick] Candidate #{best_idx+1} from {winner['source']}: '{winner['title']}' (Confidence: {winner['ai_confidence']}%, Coverage: {winner['ai_coverage']}%)")
+                        return winner
             except Exception as e:
                 print_warning(f"AI ranker evaluation notice: {e}")
 
@@ -1170,6 +1196,7 @@ Output STRICT JSON with:
         if float(winner.get("score", 0)) <= 0:
             print_warning(f"   ⚠️ Top scored candidate has non-positive score ({winner.get('score')}); rejecting.")
             return None
+        winner["heuristic_pick"] = True
         print_info(f"   🎯 [Heuristic Pick] from {winner['source']}: '{winner['title']}' (Score: {winner['score']}, Coverage: {winner.get('visual_coverage_pct', 0)}%)")
         return winner
 
@@ -1195,7 +1222,7 @@ Output STRICT JSON with:
 
         try:
             print_info(f"   ⬇️ Downloading selected clip from {candidate.get('source')} ({candidate.get('title')[:35]})...")
-            resp = requests.get(d_url, headers=HTTP_HEADERS, stream=True, timeout=35, allow_redirects=True)
+            resp = requests.get(d_url, headers=HTTP_HEADERS, stream=True, timeout=(10, 45), allow_redirects=True)
             if resp.status_code == 200:
                 with open(cache_file, "wb") as f:
                     for chunk in resp.iter_content(chunk_size=65536):
@@ -1256,6 +1283,7 @@ Output STRICT JSON with:
         progress_callback: Optional[Any] = None,
         allow_youtube_fallback: bool = True,
         character_hint: Optional[str] = None,
+        scene_duration: float = 4.5,
     ) -> Optional[Path]:
         """Acquire the best motion visual, returning None when motion footage is unavailable.
 
@@ -1350,14 +1378,20 @@ Output STRICT JSON with:
                     query_or_url=query_cand,
                     output_path=yt_out,
                     orientation=orientation,
-                    duration=3.8,
+                    duration=max(4.0, float(scene_duration or 4.5) + 0.5),
                     scene_index=scene_index,
                     character_hint=char_hint or title
                 )
                 if yt_asset and yt_asset.exists() and yt_asset.stat().st_size > 20000:
-                    if self._record_asset_fingerprint(yt_asset, label="YouTubeFootage"):
-                        print_success(f"   🛡️ [YouTube Footage Secured] Scene {scene_index+1} acquired clip: {yt_asset.name}")
+                    qa_yt = self.visual_quality_gate.verify(yt_asset, scene_text, scene_plan)
+                    if qa_yt.get("accepted") and self._record_asset_fingerprint(yt_asset, label="YouTubeFootage"):
+                        print_success(f"   🛡️ [YouTube Footage Secured] Scene {scene_index+1} verified clip: {yt_asset.name}")
                         return yt_asset
+                    print_warning(f"   ⚠️ [YouTube Priority QA Rejected] Scene {scene_index+1}: {yt_asset.name} ({qa_yt.get('reason')})")
+                    try:
+                        yt_asset.unlink(missing_ok=True)
+                    except Exception:
+                        pass
             except Exception as yt_err:
                 print_warning(f"   ⚠️ YouTube priority fetch notice: {yt_err}")
 
@@ -1433,15 +1467,19 @@ Output STRICT JSON with:
             if not qa.get("accepted") and qa.get("mode") == "frame_qa_transient_error":
                 ai_conf = int(cand.get("ai_confidence") or 0)
                 cov = int(cand.get("visual_coverage_pct") or 0)
-                if ai_conf >= 75 and cov >= 60:
+                score_val = float(cand.get("score") or 0)
+                if (ai_conf >= 75 and cov >= 60) or (
+                    cand.get("heuristic_pick") and score_val >= 35.0 and cov >= 50
+                ):
+                    used_score = f"Confidence: {ai_conf}%" if ai_conf else f"Heuristic Score: {score_val}"
                     print_warning(
-                        f"   ⚡ [Frame QA Fallback] Scene {scene_index+1}: Gemini vision service unavailable (503/timeout). "
-                        f"Approving high-relevance clip '{cand.get('title', '')[:45]}' via Semantic Ranker (Confidence: {ai_conf}%, Coverage: {cov}%)."
+                        f"   ⚡ [Frame QA Fallback] Scene {scene_index+1}: Gemini vision service unavailable (429/503/timeout). "
+                        f"Approving high-relevance clip '{cand.get('title', '')[:45]}' ({used_score}, Coverage: {cov}%)."
                     )
                     qa["accepted"] = True
-                    qa["confidence"] = ai_conf
+                    qa["confidence"] = ai_conf or min(88, max(70, int(round(score_val))))
                     qa["coverage"] = cov
-                    qa["reason"] = f"Approved via semantic ranker fallback (Gemini vision 503 blip, Confidence: {ai_conf}%, Coverage: {cov}%)"
+                    qa["reason"] = f"Approved via fallback ({used_score}, Coverage: {cov}%)"
 
             if qa.get("accepted"):
                 cand["frame_qa"] = qa
@@ -1485,7 +1523,7 @@ Output STRICT JSON with:
                     query_or_url=yt_q,
                     output_path=yt_out,
                     orientation=orientation,
-                    duration=3.8,
+                    duration=max(4.0, float(scene_duration or 4.5) + 0.5),
                     scene_index=scene_index,
                     character_hint=char_hint or title
                 )
@@ -1557,7 +1595,7 @@ Output STRICT JSON with:
                     query_or_url=query_cand,
                     output_path=yt_out,
                     orientation=orientation,
-                    duration=3.8,
+                    duration=max(4.0, float(scene_duration or 4.5) + 0.5),
                     scene_index=scene_index,
                     character_hint=char_hint
                 )

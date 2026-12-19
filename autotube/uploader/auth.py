@@ -13,6 +13,7 @@ def _ipv4_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
 socket.getaddrinfo = _ipv4_getaddrinfo
 import webbrowser
 import wsgiref.simple_server
+import json
 from pathlib import Path
 from typing import Optional, Dict, Any
 from google.auth.transport.requests import Request
@@ -36,7 +37,12 @@ from autotube.utils.console import (
 YOUTUBE_SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube",
+    "https://www.googleapis.com/auth/youtube.force-ssl",
+    "https://www.googleapis.com/auth/yt-analytics.readonly",
 ]
+
+
+_WARNED_MISSING_SCOPES_PATHS: set[str] = set()
 
 
 class YouTubeAuth:
@@ -75,14 +81,34 @@ class YouTubeAuth:
         except Exception:
             return False
 
+    def _load_credentials_from_file(self, token_path: Path) -> Optional[Credentials]:
+        """Load credentials using the token's granted scopes so old tokens still refresh cleanly."""
+        if not token_path.exists() or token_path.stat().st_size == 0:
+            return None
+        load_scopes = YOUTUBE_SCOPES
+        try:
+            tok_data = json.loads(token_path.read_text(encoding="utf-8"))
+            granted = tok_data.get("scopes")
+            if isinstance(granted, list) and granted:
+                load_scopes = [str(s) for s in granted if s]
+                missing = [s for s in YOUTUBE_SCOPES if s not in load_scopes]
+                path_key = str(token_path.resolve())
+                if missing and path_key not in _WARNED_MISSING_SCOPES_PATHS:
+                    _WARNED_MISSING_SCOPES_PATHS.add(path_key)
+                    print_warning(
+                        f"Token for '{self.channel}' lacks optional scopes {missing}; "
+                        "re-authenticate once in Settings/OAuth to enable pinned comments and Analytics API."
+                    )
+        except Exception:
+            load_scopes = YOUTUBE_SCOPES
+        return Credentials.from_authorized_user_file(str(token_path), load_scopes)
+
     def get_credentials(self, interactive: bool = True) -> Optional[Credentials]:
         """Obtain valid user credentials from storage or run OAuth flow."""
         creds = None
         if self.token_file.exists() and self.token_file.stat().st_size > 0:
             try:
-                creds = Credentials.from_authorized_user_file(
-                    str(self.token_file), YOUTUBE_SCOPES
-                )
+                creds = self._load_credentials_from_file(self.token_file)
             except Exception as e:
                 print_warning(f"Existing token for '{self.channel}' could not be loaded: {e}")
 
@@ -91,9 +117,7 @@ class YouTubeAuth:
             legacy = PROJECT_ROOT / "config" / "token.json"
             if legacy.exists() and legacy != self.token_file and legacy.stat().st_size > 0:
                 try:
-                    creds = Credentials.from_authorized_user_file(
-                        str(legacy), YOUTUBE_SCOPES
-                    )
+                    creds = self._load_credentials_from_file(legacy)
                 except Exception:
                     pass
 

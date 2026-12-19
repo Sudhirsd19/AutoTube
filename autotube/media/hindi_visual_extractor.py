@@ -8,6 +8,8 @@ and AI video engines.
 import os
 import re
 import json
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from typing import Dict, Any, List, Optional
 from autotube.config import get_config
@@ -16,6 +18,21 @@ from autotube.config import get_config
 # Devanagari Unicode range
 DEVANAGARI_PATTERN = re.compile(r"[\u0900-\u097F]")
 _EXTRACTOR_EXECUTOR = ThreadPoolExecutor(max_workers=2)
+_QUOTA_COOLDOWN_LOCK = threading.Lock()
+_MODEL_QUOTA_COOLDOWN_UNTIL: Dict[str, float] = {}
+_QUOTA_COOLDOWN_SECONDS = 120
+
+
+def _matches_trigger(text: str, trig: str) -> bool:
+    """Match concept triggers at word starts/boundaries to avoid accidental substring hijacks."""
+    t = (trig or "").strip().lower()
+    if not text or not t:
+        return False
+    if all(ord(c) < 128 for c in t):
+        return bool(re.search(rf"(?<![a-z0-9_]){re.escape(t)}(?![a-z0-9_])", text))
+    if len(t) < 3 and " " not in t:
+        return bool(re.search(rf"(?<![\w\u0900-\u097F]){re.escape(t)}(?![\w\u0900-\u097F])", text))
+    return bool(re.search(rf"(?<![\w\u0900-\u097F]){re.escape(t)}", text))
 
 
 def is_hindi_text(text: str) -> bool:
@@ -144,6 +161,16 @@ HINDI_VISUAL_CONCEPTS: List[Dict[str, Any]] = [
         "search_queries": ["deep space galaxy", "milky way stars universe", "colorful nebula space", "outer space cosmos"],
         "must_show": ["deep space", "stars galaxy", "cosmic nebula"],
         "avoid": ["earth daytime", "city", "people", "office", "beach"],
+    },
+    {
+        "triggers": [
+            "मैग्मा", "लावा", "ज्वालामुखी", "भूगर्भ", "क्रोड", "मेंटल", "टेक्टोनिक",
+            "magma", "lava", "volcan", "mantle", "geothermal", "tectonic", "molten iron", "earth core"
+        ],
+        "subject": "glowing molten lava and underground magma flow",
+        "search_queries": ["flowing molten lava", "volcano magma lava glow", "red hot lava rock", "geothermal volcanic vent"],
+        "must_show": ["molten lava", "glowing heat", "volcanic rock"],
+        "avoid": ["earth from space", "blue planet", "office", "people", "cartoon", "beach"],
     },
     {
         "triggers": [
@@ -278,11 +305,31 @@ HINDI_VISUAL_CONCEPTS: List[Dict[str, Any]] = [
         "must_show": ["pyramid", "egypt desert", "ancient stone pyramid"],
         "avoid": ["indian temple", "cambodia", "modern skyscrapers", "office", "swimming pool", "cartoon"],
     },
-    # 3.2 ACOUSTIC RESONANCE, SOUND FREQUENCIES & VIBRATIONS
+    # 3.1B LIE DETECTION, FBI INTERROGATION & FACIAL MICRO-EXPRESSIONS
     {
         "triggers": [
-            "गूंज", "आवृत्ति", "ध्वनि तरंग", "ध्वनि", "रेजोनेंस", "कंपन", "हर्ट्ज", "तरंगें",
-            "acoustic resonance", "frequency", "sound waves", "vibration", "ultrasonic", "sound frequency", "acoustics"
+            "झूठ", "झूठ बोल", "झूठा", "एफबीआई", "पॉलीग्राफ", "सूक्ष्म कंपन", "मांसपेश",
+            "मांसपेशियों", "नाक की मांसपेश", "चेहरे के भाव", "चेहरे पर", "असली नीयत",
+            "fbi", "lying", "lie detector", "polygraph", "deception", "interrogation",
+            "micro-expression", "micro expression", "facial twitch", "nose twitch", "suspect face"
+        ],
+        "subject": "criminal interrogation detective analyzing facial micro expressions and body language",
+        "search_queries": [
+            "detective interrogation room questioning",
+            "serious person face closeup dark lighting",
+            "police investigator observing suspect",
+            "human eye closeup serious nervous",
+            "dark psychology silhouette tension",
+        ],
+        "must_show": ["human face close-up expression", "interrogation or serious human portrait"],
+        "avoid": ["pyramid", "egyptian ruins", "ancient temple", "hieroglyphics", "cartoon", "anime", "smiling stock model"],
+    },
+
+    # 3.2A ANCIENT CHAMBER ACOUSTIC RESONANCE (Pyramids / Temples / Chambers ONLY)
+    {
+        "triggers": [
+            "कक्ष में गूंज", "पिरामिड के भीतर", "गूंजने वाली आवृत्ति", "ancient stone chamber",
+            "pyramid acoustic", "resonance chamber", "king's chamber"
         ],
         "subject": "acoustic resonance and sound frequencies in ancient stone chamber",
         "search_queries": [
@@ -291,10 +338,27 @@ HINDI_VISUAL_CONCEPTS: List[Dict[str, Any]] = [
             "acoustic resonance waves",
             "ancient stone chamber",
             "sound frequency spectrum",
-            "frequency vibration motion"
         ],
         "must_show": ["sound frequency visualization", "ancient stone chamber", "acoustic vibration"],
         "avoid": ["rock concert", "musician guitar", "office", "party", "car", "modern laboratory"],
+    },
+
+    # 3.2B NEUTRAL SOUND FREQUENCIES, WAVES & VIBRATIONS (No Pyramids / Temples)
+    {
+        "triggers": [
+            "गूंज", "आवृत्ति", "ध्वनि तरंग", "ध्वनि", "रेजोनेंस", "कंपन", "कम्पन", "हर्ट्ज", "तरंगें",
+            "acoustic resonance", "frequency", "sound waves", "vibration", "ultrasonic", "sound frequency", "acoustics"
+        ],
+        "subject": "sound frequency waves and acoustic vibration spectrum",
+        "search_queries": [
+            "sound frequency waves",
+            "audio waveform visualization",
+            "acoustic resonance waves",
+            "sound frequency spectrum",
+            "frequency vibration motion",
+        ],
+        "must_show": ["sound wave frequency visualization", "audio spectrum motion"],
+        "avoid": ["rock concert", "musician guitar", "cartoon", "pyramid ruins"],
     },
     # 3.3 ANCIENT ROME & GREECE
     {
@@ -554,11 +618,41 @@ HINDI_VISUAL_CONCEPTS: List[Dict[str, Any]] = [
         "avoid": ["empty room", "plastic toys", "cartoon"],
     },
 
-    # 7. HUMAN PSYCHOLOGY, BRAIN & MIND
+    # 7. HUMAN SLEEP, EYES, BODY LANGUAGE & PSYCHOLOGY
     {
         "triggers": [
-            "दिमाग", "मस्तिष्क", "न्यूरॉन", "सोच", "याददाश्त", "सबकॉन्शियस",
-            "brain", "mind", "neurons", "subconscious", "psychology", "memory"
+            "नींद", "सोते समय", "सोते वक्त", "गहरी नींद", "सोने", "बिस्तर", "सपना", "सपने",
+            "sleeping", "deep sleep", "person sleeping", "asleep", "bedroom", "night sleep", "dreaming"
+        ],
+        "subject": "person sleeping peacefully in dark bedroom at night",
+        "search_queries": ["person sleeping in bed", "sleeping night bedroom", "dreaming person sleep", "tired person sleeping"],
+        "must_show": ["person sleeping", "bed", "bedroom"],
+        "avoid": ["cartoon", "party", "beach", "modern office"],
+    },
+    {
+        "triggers": [
+            "पलक", "पलकें", "पलकों", "पलक झपक", "झपक", "झपकाते", "झपकाना", "झुकाता",
+            "eye blink", "blinking", "eyelids", "eyelash", "person blinking"
+        ],
+        "subject": "closeup of person blinking eyes in dramatic lighting",
+        "search_queries": ["person blinking eyes closeup", "human eye blinking", "eye contact face closeup", "human eye pupil macro"],
+        "must_show": ["human eyes", "blinking", "face or eye closeup"],
+        "avoid": ["cartoon", "animated princess", "church sermon", "microphone", "outer space"],
+    },
+    {
+        "triggers": [
+            "बातचीत", "बात करते", "आत्मविश्वास", "बॉडी लैंग्वेज", "इशारा", "इशारे", "वक्ता", "सामने वाले",
+            "confident", "body language", "conversation", "speaker", "eye contact", "listening"
+        ],
+        "subject": "people talking in serious conversation or confident speaker closeup",
+        "search_queries": ["two people talking serious conversation", "confident person portrait", "person listening attentive face", "business conversation closeup"],
+        "must_show": ["human speaker or listener", "facial expression"],
+        "avoid": ["church sermon", "cartoon", "anime", "music concert", "outer space"],
+    },
+    {
+        "triggers": [
+            "दिमाग", "मस्तिष्क", "न्यूरॉन", "सोच", "याददाश्त", "सबकॉन्शियस", "अवचेतन",
+            "brain", "neurons", "synapses", "subconscious", "memory"
         ],
         "subject": "human brain with glowing neural networks and synapses firing electrical pulses",
         "search_queries": ["glowing brain neural network", "human brain neurons firing", "abstract subconscious mind", "neural synapses glowing"],
@@ -599,7 +693,10 @@ def extract_english_visual_queries(
             from google.genai import types
             client = genai.Client(
                 api_key=gemini_key,
-                http_options=types.HttpOptions(timeout=6000),
+                http_options=types.HttpOptions(
+                    timeout=6000,
+                    retry_options=types.HttpRetryOptions(attempts=1),
+                ),
             )
             prompt = f"""You are an elite video director sourcing exact visual footage for a viral video.
 Topic/Title: "{clean_topic}"
@@ -617,8 +714,11 @@ STRICT ACCURACY RULES:
 - EGYPT & PYRAMIDS RULE: If the topic or narration mentions Egyptian pyramids, Giza, Sphinx, Pharaoh, ancient resonance, acoustic frequencies in monuments:
   Visuals MUST strictly feature the Great Pyramid of Giza, Egyptian desert pyramids, stone chambers, or sound frequency visualizations.
   NEVER generate Indian Hindu temples or Cambodian Khmer ruins!
-- PSYCHOLOGY & MIND RULE: If about psychology, mind control, body language, subconscious:
-  Visuals MUST feature glowing human brain neural network, subconscious mind abstract, dark psychology silhouette, or brain synapses firing!
+- PSYCHOLOGY, SLEEP, EYES & BODY LANGUAGE RULE: Match the LITERAL physical action or subject described in THIS SINGLE SCENE!
+  * If this scene talks about sleeping, bed, or dreams -> query 'person sleeping in bed' / 'sleeping night bedroom' (DO NOT replace a sleeping person with a glowing 3D brain!).
+  * If this scene talks about blinking, eyelids, or eyes -> query 'person blinking eyes closeup' / 'human eye closeup'.
+  * If this scene talks about conversation, body language, speaker, or confidence -> query 'two people talking serious conversation' / 'person portrait closeup face'.
+  * ONLY request glowing human brain / neural networks when THIS SPECIFIC SCENE explicitly narrates brain cells, neurons, synapses, subconscious mind waves, or memory encoding inside the brain!
 - SIMULATION & MATRIX RULE: If about simulation theory, matrix glitch, reality glitch:
   Visuals MUST feature matrix digital code, digital reality glitches, or cyberpunk holographic matrix!
 - SPACE & COSMIC RULE: If the topic is about space, universe, black holes, rogue planets, stars:
@@ -637,7 +737,18 @@ Return JSON only:
   "avoid": ["unrelated element 1", "element 2"],
   "visual_description": "1 clear sentence describing what the viewer should see"
 }}"""
-            for m in ("gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-latest", "gemini-3.8-flash"):
+            models = (
+                "gemini-flash-lite-latest",
+                "gemini-3.1-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemma-4-26b-a4b-it",
+                "gemini-3-flash-preview",
+            )
+            now_ts = time.time()
+            for m in models:
+                with _QUOTA_COOLDOWN_LOCK:
+                    if now_ts < _MODEL_QUOTA_COOLDOWN_UNTIL.get(m, 0.0):
+                        continue
                 try:
                     resp = client.models.generate_content(
                         model=m,
@@ -646,13 +757,17 @@ Return JSON only:
                     )
                     if resp and resp.text:
                         return resp.text
-                except Exception:
+                except Exception as exc:
+                    err_low = str(exc).lower()
+                    if any(k in err_low for k in ("429", "resource_exhausted", "quota")):
+                        with _QUOTA_COOLDOWN_LOCK:
+                            _MODEL_QUOTA_COOLDOWN_UNTIL[m] = time.time() + _QUOTA_COOLDOWN_SECONDS
                     continue
             return None
 
         try:
             future = _EXTRACTOR_EXECUTOR.submit(_call_ai)
-            ai_text = future.result(timeout=7.5)
+            ai_text = future.result(timeout=9.5)
             if ai_text:
                 clean_json = ai_text.strip()
                 if clean_json.startswith("```json"):
@@ -699,24 +814,60 @@ Return JSON only:
             "archaeol", "prachin", "प्राचीन", "itihas", "इतिहास", "monument", "स्मारक", "heritage"
         )
     )
+    is_human_psych_topic = (not is_pyramid_or_egypt_topic) and (not is_temple_or_history_topic) and any(
+        k in combined_lower for k in (
+            "मनोविज्ञान", "झूठ", "दिमाग", "मस्तिष्क", "बॉडी लैंग्वेज", "मांसपेश", "चेहर", "नाक",
+            "पलक", "इंसान", "व्यवहार", "एफबीआई", "नींद", "पॉलीग्राफ", "fbi", "psychology",
+            "lying", "lie detector", "deception", "interrogation", "micro-expression",
+            "body language", "human behavior"
+        )
+    )
+
+    def _concept_allowed(concept_obj: Dict[str, Any]) -> bool:
+        subj_low = str(concept_obj.get("subject", "")).lower()
+        if is_temple_or_history_topic and any(b in subj_low for b in ("laboratory", "microscope", "server room", "robot", "magma", "lava")):
+            return False
+        if is_human_psych_topic and any(b in subj_low for b in ("pyramid", "ancient stone chamber", "temple", "archaeolog", "hieroglyph")):
+            return False
+        if "planet earth viewed from space" in subj_low:
+            explicit_space_view = any(
+                k in raw_text.lower() for k in ("अंतरिक्ष से", "from space", "orbit", "blue planet", "नीला ग्रह")
+            )
+            earth_surface_or_interior = any(
+                k in combined_lower for k in (
+                    "magma", "lava", "volcan", "mantle", "core", "geothermal", "tectonic",
+                    "क्रोड", "मेंटल", "लावा", "मैग्मा", "ज्वालामुखी", "भूगर्भ",
+                    "गर्त", "गहराइ", "गहरी", "परत", "समुद्र", "महासागर",
+                    "ocean", "trench", "underwater", "abyss", "creature", "temple", "मंदिर",
+                )
+            )
+            if earth_surface_or_interior and not explicit_space_view:
+                return False
+        return True
 
     for concept in HINDI_VISUAL_CONCEPTS:
-        # If the overall story is about an ancient temple or historical place,
-        # NEVER match laboratory or modern office concepts
-        if is_temple_or_history_topic and any(b in str(concept.get("subject", "")).lower() for b in ("laboratory", "microscope", "server room", "robot")):
+        # Respect topic-level visual coherence guards
+        if not _concept_allowed(concept):
             continue
 
         triggers = concept.get("triggers", [])
         meaningful_triggers = [t for t in triggers if len(t) >= 4 or " " in t]
-        if any(trig in raw_text.lower() for trig in meaningful_triggers):
-            raw_qs = list(concept["search_queries"])
+        if any(_matches_trigger(raw_text.lower(), trig) for trig in meaningful_triggers):
+            # When the story is about pyramids/ancient temples and mentions frequency/vibration,
+            # upgrade neutral 3.2B sound wave concept into chamber acoustic context if applicable.
+            if (is_pyramid_or_egypt_topic or is_temple_or_history_topic) and "sound frequency waves" in str(concept.get("subject", "")).lower():
+                raw_qs = ["pyramid interior chamber", "acoustic resonance waves", "ancient stone chamber", "sound frequency spectrum"]
+                subj_out = "acoustic resonance and sound frequencies in ancient stone chamber"
+            else:
+                raw_qs = list(concept["search_queries"])
+                subj_out = concept["subject"]
             rotated_qs = [raw_qs[(scene_idx + i) % len(raw_qs)] for i in range(len(raw_qs))]
             return {
-                "subject": concept["subject"],
+                "subject": subj_out,
                 "search_queries": rotated_qs,
                 "must_show": list(concept["must_show"]),
                 "avoid": list(concept["avoid"]),
-                "visual_description": f"Cinematic visual depicting {concept['subject']}",
+                "visual_description": f"Cinematic visual depicting {subj_out}",
                 "mode": "concept_matched_sentence",
             }
 
@@ -724,11 +875,12 @@ Return JSON only:
     # STEP 3: Topic / Combined concept matching
     # -------------------------------------------------------------
     for concept in HINDI_VISUAL_CONCEPTS:
-        if is_temple_or_history_topic and any(b in str(concept.get("subject", "")).lower() for b in ("laboratory", "microscope", "server room", "robot")):
+        if not _concept_allowed(concept):
             continue
 
         triggers = concept.get("triggers", [])
-        if any(trig in combined_lower for trig in triggers):
+        meaningful_triggers = [t for t in triggers if len(t) >= 4 or " " in t]
+        if any(_matches_trigger(combined_lower, trig) for trig in meaningful_triggers):
             raw_qs = list(concept["search_queries"])
             # Ensure each scene gets a distinct query order & angle rather than repeating identically
             rotated_qs = [raw_qs[(scene_idx + i) % len(raw_qs)] for i in range(len(raw_qs))]
@@ -783,9 +935,10 @@ Return JSON only:
         chosen = ("dark deep ocean abyss", ["dark deep ocean", "underwater deep sea", "ocean abyss dark", "deep ocean water"])
     else:
         general_styles = [
-            ("deep space galaxy cosmos", ["deep space galaxy", "cosmic stars galaxy", "outer space nebula"]),
-            ("ancient stone temple ruins", ["ancient stone temple", "ancient temple ruins", "stone carvings ancient"]),
-            ("dark deep ocean abyss", ["dark deep ocean", "underwater deep sea", "ocean abyss dark"]),
+            ("person silhouette dramatic shadow", ["person silhouette dramatic lighting", "moody portrait shadow", "human figure moody scene"]),
+            ("close up human eye reflection", ["close up human eye portrait", "thoughtful person face lighting", "subtle expression closeup"]),
+            ("city night moody lights", ["city night atmospheric lights", "moody street night rain", "urban evening cinematic"]),
+            ("person thinking dramatic light", ["person thinking dramatic lighting", "thoughtful portrait closeup", "human expression dark background"]),
             ("mysterious dramatic atmosphere", ["cinematic dramatic mystery", "dark moody atmospheric", "atmospheric mystery suspense"]),
         ]
         chosen = general_styles[scene_idx % len(general_styles)]

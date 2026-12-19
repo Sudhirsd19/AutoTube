@@ -164,6 +164,7 @@ class VisualGenerator:
         }
 
         for attempt in range(attempt_count):
+            abort_pollinations = False
             for url in endpoints:
                 try:
                     request_headers = dict(headers)
@@ -219,6 +220,12 @@ class VisualGenerator:
                         print_success(f"AI visual saved: {output_path.name}")
                         return True
                     elif resp.status_code in (401, 402, 403, 429):
+                        if resp.status_code == 402 and not pollinations_key:
+                            print_warning(
+                                "Pollinations image API returned 402 (credits/key required); skipping remaining Pollinations retries."
+                            )
+                            abort_pollinations = True
+                            break
                         if resp.status_code in (402, 429):
                             backoff = 3.5 + attempt * 2.0
                             print_warning(
@@ -235,6 +242,8 @@ class VisualGenerator:
                     print_warning(f"Pollinations fetch attempt error: {e}")
                     time.sleep(1)
                     continue
+            if abort_pollinations:
+                break
 
         # Never substitute stock photography for a strict native-resolution AI image.
         if not allow_photo_fallback:
