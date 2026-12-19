@@ -112,7 +112,7 @@ def extract_hindi_subject(topic: str) -> str:
             return "चेहरे के सूक्ष्म संकेतों और झूठ पकड़ने के इस विज्ञान"
         if any(k in text_low for k in ("stupa", "brick", "mandir", "temple", "kailasa", "pillar", "ancient engineering", "pyramid", "architecture", "monolith", "stone", "lepakshi", "ellora", "derinkuyu", "gobekli", "dwarka", "metallurgy", "iron pillar", "मंदिर", "स्तूप", "पिरामिड", "मिस्र", "इतिहास", "प्राचीन", "किला")):
             return "प्राचीन निर्माण कला और इतिहास के इस अद्भुत रहस्य"
-        if any(k in text_low for k in ("jellyfish", "falcon", "animal", "bird", "creature", "predator", "squid", "shrimp", "venom", "frog", "tiger", "cheetah", "badger", "crocodile", "axolotl", "tardigrade", "eel", "octopus", "जानवर", "पक्षी", "बाज़", "शेर", "सांप", "जीव")):
+        if any(k in text_low for k in ("jellyfish", "falcon", "cheetah", "animal", "bird", "creature", "predator", "squid", "shrimp", "venom", "frog", "tiger", "cheetah", "badger", "crocodile", "axolotl", "tardigrade", "eel", "octopus", "जानवर", "पक्षी", "बाज़", "शेर", "सांप", "जीव", "चीता", "चीते")):
             return "प्रकृति और अनोखे जीवों के इस चौंकाने वाले जैविक चमत्कार"
         if any(k in text_low for k in ("space", "galaxy", "black hole", "cosmic", "universe", "planet", "star", "radiation", "nebula", "vacuum", "void", "stargate", "area 51", "starfish prime", "supernova", "exoplanet", "अंतरिक्ष", "ब्रह्मांड", "ब्लैक होल", "तारा", "ग्रह", "चांद", "सूर्य")):
             return "अंतरिक्ष और ब्रह्मांड के इस अनसुलझे रहस्य"
@@ -240,27 +240,69 @@ def generate_polarizing_debate_comment(topic: str, language: str = "en") -> str:
             return "🔥 Honest question—what would YOU actually do if you were in that exact spot? Drop '1' or '2' and tell me why below! 👇"
 
 
+def _is_outro_cta_sentence(sentence: str) -> bool:
+    """Detect whether a sentence is a subscribe/follow/channel outro CTA."""
+    low = (sentence or "").strip().lower()
+    if not low:
+        return False
+    cta_markers = (
+        "सब्सक्राइब", "subscribe", "फॉलो करें", "फ़ॉलो करें", "फॉलो और सब्सक्राइब",
+        "फ़ॉलो और सब्सक्राइब", "follow us", "follow our", "hit follow", "hit subscribe",
+        "चैनल से जुड़े", "जुड़े रहें", "पेज को फॉलो", "चैनल को लाइक", "वीडियो को लाइक",
+        "यदि आप भी प्रकृति", "यदि आप भी ऐसे", "अगर आप भी उन 1%", "आने वाला कोई भी नया वीडियो",
+        "कोई भी नया वीडियो आपसे", "मिस न करें", "miss part 2", "stay tuned",
+        "ऐसे ही अद्भुत", "ऐसे ही अनोखे", "ऐसे ही दिव्य", "ऐसे ही रहस्यों के लिए", "ऐसे ही ज्ञान के लिए",
+        "ऐसे ही रोचक", "ताकि आने वाला",
+    )
+    return any(m in low for m in cta_markers)
+
+
+def _split_sentences_preserve_punct(text: str) -> List[str]:
+    """Split Hindi/English narration into complete sentences while keeping ending punctuation."""
+    clean = re.sub(r"\s+", " ", (text or "").strip())
+    if not clean:
+        return []
+    parts = re.split(r"(?<=[।.!?])\s+", clean)
+    return [p.strip() for p in parts if p.strip()]
+
+
 def ensure_subject_outro_cta(
     script: ShortScript, topic: str, language: str, is_short: bool = True, target_duration: int = 55
 ) -> ShortScript:
-    """Ensure that the final scene ends cleanly.
+    """Ensure that the final scene ends cleanly with AT MOST ONE concise outro CTA (never duplicated across final 2 scenes).
     Under 30s videos have ZERO spoken audio CTA (visual badge overlay only).
     """
     if not script or not script.scenes:
         return script
 
     outro_text = get_subject_outro_text(topic, language, is_short=is_short, target_duration=target_duration)
+
+    # 1. Strip premature outro/CTA sentences from the penultimate scene (Scene N-1) so ending never has 2 outro hooks!
+    if len(script.scenes) >= 2:
+        penult = script.scenes[-2]
+        penult_sents = _split_sentences_preserve_punct(penult.narration)
+        kept_penult = [s for s in penult_sents if not _is_outro_cta_sentence(s)]
+        if len(kept_penult) < len(penult_sents):
+            if kept_penult:
+                penult.narration = " ".join(kept_penult).strip()
+            elif len(script.scenes) > 2:
+                script.scenes.pop(-2)
+                for idx, sc in enumerate(script.scenes, start=1):
+                    sc.scene_number = idx
+
     last_scene = script.scenes[-1]
     last_text = last_scene.narration.strip()
 
     if is_short and target_duration < 30:
         # Strictly NO spoken audio CTA for shorts under 30s. Visual badge only.
-        import re
+        last_sents = _split_sentences_preserve_punct(last_text)
+        kept_last = [s for s in last_sents if not _is_outro_cta_sentence(s)]
+        cleaned = " ".join(kept_last).strip()
         cleaned = re.sub(
             r"[\s,]*(और\s+)?(अभी\s+)?(सब्सक्राइब\s*करें|चैनल\s+को\s+सब्सक्राइब|subscribe(\s+to\s+(the\s+)?channel)?|follow\s+us|पेज\s+को\s+फॉलो)[^.!?\n]*[.!?]?",
             "",
-            last_text,
-            flags=re.IGNORECASE
+            cleaned,
+            flags=re.IGNORECASE,
         ).strip()
         cleaned = re.sub(r"[\s,]+(और\s+अभी|और|and\s+now|and)\s*$", "", cleaned).strip()
         if cleaned and not cleaned.endswith((".", "!", "?", "।")):
@@ -268,16 +310,22 @@ def ensure_subject_outro_cta(
         last_scene.narration = cleaned
         script.call_to_action = ""
     else:
-        lower_last = last_text.lower()
-        has_sub = "subscribe" in lower_last or "सब्सक्राइब" in lower_last
-        has_like = "like" in lower_last or "लाइक" in lower_last
-        has_support = "support" in lower_last or "सपोर्ट" in lower_last
+        last_sents = _split_sentences_preserve_punct(last_text)
+        cta_sents = [s for s in last_sents if _is_outro_cta_sentence(s)]
+        non_cta_sents = [s for s in last_sents if not _is_outro_cta_sentence(s)]
 
-        if not (has_sub or (has_like and has_support)):
-            if len(last_text.split()) < 15:
-                last_scene.narration = f"{last_text} {outro_text}".strip()
-            else:
-                last_scene.narration = f"{last_text}. {outro_text}"
+        if cta_sents:
+            # Keep exactly ONE clean CTA (prefer a sentence mentioning subscribe/सब्सक्राइब, else normalize to outro_text)
+            strong_cta = next(
+                (s for s in cta_sents if "सब्सक्राइब" in s.lower() or "subscribe" in s.lower()),
+                None,
+            )
+            chosen_cta = strong_cta if (strong_cta and len(strong_cta.split()) <= 20 and len(cta_sents) == 1) else outro_text
+            combined_parts = non_cta_sents + ([chosen_cta] if chosen_cta else [])
+            last_scene.narration = " ".join(combined_parts).strip()
+        else:
+            sep = "" if (not last_text or last_text.endswith((".", "!", "?", "।"))) else ("।" if language.lower() in ("hi", "hindi") else ".")
+            last_scene.narration = f"{last_text}{sep} {outro_text}".strip()
         script.call_to_action = outro_text
 
     # ALWAYS ensure the final scene has a rich, genre-specific grand cinematic finale visual.
@@ -511,9 +559,9 @@ MANDATORY STRUCTURAL REQUIREMENTS:
    - 'search_keywords': 2-3 clean, simple English search words (e.g. ['black hole', 'space galaxy']).
 3. TOTAL SPOKEN WORDS across all scenes MUST be strictly between {min_words} and {max_words} words (hard ceiling {max_words} words). NEVER exceed {max_words} words as YouTube Shorts feed disqualifies any vertical video 60 seconds or above!
 4. Set the top-level 'narration' field to the combined text of all scene narrations.
-5. {"Emotional Dark-Truth & Comment-Trigger Mandate: STRICTLY DO NOT write any 'subscribe', 'follow', or 'like' begging in the spoken narration! End Scene Last with a devastating gut-punch reflection + a crisp 4-8 word viewer confession/mirror trigger (e.g. 'Be honest—who came to mind first?' or 'Drop 100% if you learned this alone.')." if is_dark_mindset else ("Under-30s Short Mandate: DO NOT write any spoken subscribe/follow CTA in the narration audio! End the story naturally with a high-impact climax." if target_duration < 30 else "Emotional Engagement & Comment-Trigger Outro: End the final scene with a sharp reflection or question that makes viewers want to comment, followed smoothly by a concise 4-6 word CTA (e.g. 'Drop your answer—follow and subscribe!' / 'ऐसे ही अद्भुत रहस्यों के लिए अभी फॉलो और सब्सक्राइब करें!').")}
+5. {"Emotional Dark-Truth & Comment-Trigger Mandate: STRICTLY DO NOT write any 'subscribe', 'follow', or 'like' begging in the spoken narration! End Scene Last with a devastating gut-punch reflection + a crisp 4-8 word viewer confession/mirror trigger (e.g. 'Be honest—who came to mind first?' or 'Drop 100% if you learned this alone.')." if is_dark_mindset else ("Under-30s Short Mandate: DO NOT write any spoken subscribe/follow CTA in the narration audio! End the story naturally with a high-impact climax." if target_duration < 30 else "Strict Single-Outro Rule: NEVER put subscribe/follow/channel-join lines ('यदि आप भी...', 'चैनल से जुड़े रहें', 'ऐसे ही...') in the second-to-last scene! Keep story facts through Scene N-1, and put AT MOST ONE concise 4-8 word CTA in the final scene (e.g. 'ऐसे ही अद्भुत रहस्यों के लिए अभी फॉलो और सब्सक्राइब करें!' / 'Follow and subscribe for more fascinating mysteries!').")}
 6. Seamless infinite loop: the final line flows effortlessly right back into the opening Scene 1 hook.
-7. STRICT ANTI-REPETITION MANDATE: Do NOT use stock opening cliches ('Did you know', 'Imagine if', 'Here are 3 things'). {"Hit immediately with second-person 'you' emotional truth and raw human vulnerability—so personal it hits straight in the chest." if is_dark_mindset else "Present a completely fresh, gripping, human-stakes story angle."}"""
+7. STRICT ANTI-REPETITION & NAMED ENTITY MANDATE: Do NOT use stock opening cliches ('Did you know', 'Imagine if', 'Here are 3 things'). {"Hit immediately with second-person 'you' emotional truth and raw human vulnerability—so personal it hits straight in the chest." if is_dark_mindset else "You MUST explicitly name the exact real animal, species, person, monument, or scientific entity in Scene 1 or Scene 2 (NEVER hide behind vague phrases like 'एक अनोखा जीव', 'यह रहस्यमयी प्राणी', 'this mysterious creature') and include concrete verifiable facts/numbers!"}"""
 
         for model_name in CANDIDATE_MODELS:
             try:
@@ -833,8 +881,9 @@ Provide title, description, tags, and each scene with spoken narration and visua
             is_animal = (not is_psych_or_human) and any(
                 k in t_lower
                 for k in (
-                    "animal", "falcon", "cheetah", "jellyfish", "shrimp", "badger", "octopus", "eel", "shark",
-                    "जानवर", "पक्षी", "जीव", "जेलीफ़िश", "बाज़", "झींगा", "हनी बैजर", "शार्क", "ऑक्टोपस", "ईल", "बीटल",
+                    "animal", "falcon", "cheetah", "jellyfish", "shrimp", "badger", "octopus", "eel", "shark", "predator", "wildlife",
+                    "जानवर", "पक्षी", "जीव", "जेलीफ़िश", "जेलीफिश", "बाज़", "बाज", "झींगा", "हनी बैजर", "शार्क", "ऑक्टोपस", "ईल", "बीटल",
+                    "चीता", "चीते", "शेर", "बाघ", "तेंदुआ", "मगरमच्छ", "कोबरा", "सांप", "शिकारी", "एक्सोलोटल", "टार्डिग्रेड",
                 )
             )
             is_ai_tech = (not is_psych_or_human) and any(
@@ -878,11 +927,29 @@ Provide title, description, tags, and each scene with spoken narration and visua
                     "सच्चाई यह है कि इंसान अंतरिक्ष के बारे में जितना जानता है, धरती के अपने महासागरों का बड़ा हिस्सा आज भी उतना ही अनदेखा है।",
                 ]
             elif is_animal:
+                species_map = (
+                    (("बाज़", "बाज", "falcon"), "पेरेग्रीन बाज़", "यह शिकारी पक्षी आसमान से 390 किमी/घंटा की रफ्तार से गोता लगाकर हवा में ही शिकार दबोच लेता है।", "गोता लगाते समय नाक के खास कोन हवा का दबाव कम करते हैं, जिससे तेज रफ्तार में भी यह आसानी से सांस ले पाता है।"),
+                    (("जेलीफ़िश", "जेलीफिश", "jellyfish"), "अमर जेलीफ़िश (ट्यूरिटोप्सिस डोहरनी)", "जब भी यह समुद्री जीव घायल होता है या बूढ़ा होने लगता है, तो अपनी कोशिकाओं को फिर से युवा अवस्था में बदल लेता है।", "जीव विज्ञानियों के मुताबिक सैद्धांतिक रूप से यह जेलीफ़िश बुढ़ापे से कभी नहीं मरती और अपना जीवनचक्र बार-बार दोहराती है।"),
+                    (("झींगा", "shrimp", "mantis"), "पिस्तौल झींगा (पिस्तौल श्रिंप)", "इसका एक पंजा इतनी तेजी से बंद होता है कि पानी के भीतर बुलबुले फूटने से क्षण भर को 4700 डिग्री सेल्सियस जितनी गर्मी पैदा होती है।", "इस धमाके से निकलने वाली तेज ध्वनि तरंग एक सेकंड में आसपास के शिकार को सुन्न कर देती है।"),
+                    (("ऑक्टोपस", "octopus"), "मिमिक ऑक्टोपस", "यह समुद्री जीव बिना किसी हड्डी के पलक झपकते ही 15 से अधिक जहरीले समुद्री शिकारियों जैसा रंग और आकार बदल लेता है।", "इसके पास तीन दिल और आठों भुजाओं में फैले न्यूरॉन्स होते हैं, जिनसे यह तंग से तंग चट्टान में भी समा जाता है।"),
+                    (("बैजर", "badger"), "हनी बैजर", "मोटी ढीली त्वचा और अनोखी प्रतिरोधक क्षमता की वजह से किंग कोबरा का जानलेवा जहर भी इस छोटे जीव को पूरी तरह नहीं रोक पाता।", "अगर सांप इसे काट भी ले, तो कुछ मिनट बेहोश रहने के बाद यह फिर उठकर अपने शिकार को पूरा कर लेता है।"),
+                    (("चीता", "चीते", "cheetah", "रीढ़"), "चीता", "चीते की अत्यंत लचीली रीढ़ की हड्डी स्प्रिंग की तरह मुड़कर हर छलांग में करीब 7 मीटर की दूरी तय करने की ताकत देती है।", "इसी अनोखे लचीलेपन के कारण यह सिर्फ 3 सेकंड में 100 किमी/घंटा से ज्यादा की रफ्तार पकड़कर तेज मोड़ पर भी संतुलन नहीं खोता।"),
+                )
+                matched_species = next(
+                    (entry for kws, *entry in species_map if any(kw in t_lower for kw in kws)),
+                    None,
+                )
+                if matched_species:
+                    sp_name, sp_fact1, sp_fact2 = matched_species
+                else:
+                    sp_name = "पेरेग्रीन बाज़"
+                    sp_fact1 = "पेरेग्रीन बाज़ आसमान से 390 किमी/घंटा की रफ्तार से गोता लगाकर किसी भी शिकारी से तेज वार करने की क्षमता रखता है।"
+                    sp_fact2 = "जीव वैज्ञानिकों के अनुसार इसके पंख, आंख की तीसरी झिल्ली और श्वसन तंत्र प्रकृति की सबसे सटीक जैविक इंजीनियरिंग हैं।"
                 hi_lines = [
-                    f"{hi_subj} से जुड़ा यह प्राकृतिक चमत्कार किसी सुपरपावर से कम नहीं है।",
-                    "लाखों सालों के विकास ने प्रकृति के इन जीवों को ऐसी अद्भुत शारीरिक क्षमता दी है जो आधुनिक मशीनों को भी मात देती है।",
-                    "जीव वैज्ञानिकों के शोध बताते हैं कि शिकार करने और खुद को बचाने की इनकी तकनीक अकल्पनीय सटीकता से काम करती है।",
-                    "प्रकृति की दुनिया में ऐसे कई अनोखे जीव मौजूद हैं जिनकी ताकत कल्पना से भी परे है।",
+                    f"प्रकृति की दुनिया में {sp_name} के पास ऐसी जैविक सुपरपावर है जो आधुनिक मशीनों को भी हैरान कर देती है।",
+                    sp_fact1,
+                    sp_fact2,
+                    f"लाखों सालों के विकास ने {sp_name} को प्रकृति का सबसे अनोखा और चतुर जीव बना दिया है।",
                 ]
             elif is_ai_tech:
                 hi_lines = [

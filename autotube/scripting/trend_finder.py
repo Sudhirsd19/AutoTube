@@ -1132,6 +1132,30 @@ class TrendFinder:
         except Exception as e:
             print_warning(f"Could not update published history: {e}")
 
+    @staticmethod
+    def _is_vague_riddle_topic(candidate: str) -> bool:
+        """Reject anonymous riddle topics ('वह कौन सा रहस्यमयी जीव है?') that omit the actual animal/subject name."""
+        low = (candidate or "").lower().strip()
+        if not low:
+            return True
+        vague_riddle_cues = (
+            "कौन सा रहस्यमयी जीव", "कौन सा अनोखा जीव", "कौन सा जीव है", "कौन सा जानवर",
+            "कौन सा पक्षी", "कौन सी प्रजाति", "वह कौन सा जीव", "यह रहस्यमयी जीव",
+            "which mysterious creature", "which secret animal", "what mysterious creature",
+            "guess which animal", "mysterious unnamed creature",
+        )
+        if not any(cue in low for cue in vague_riddle_cues):
+            return False
+        named_entities = (
+            "चीता", "बाज़", "बाज", "झींगा", "ऑक्टोपस", "जेलीफ़िश", "जेलीफिश", "शार्क", "हनी बैजर",
+            "एक्सोलोटल", "टार्डिग्रेड", "बीटल", "ईल", "कछुआ", "डॉल्फ़िन", "व्हेल", "भेड़िया", "शेर", "बाघ",
+            "तेंदुआ", "मगरमच्छ", "सांप", "कोबरा", "बिच्छू", "मेंढक", "उल्लू", "गरुड़", "जगुआर", "पेंगुइन",
+            "ऊदबिलाव", "कांटा", "गिरगिट", "cheetah", "falcon", "shrimp", "octopus", "jellyfish",
+            "shark", "badger", "axolotl", "tardigrade", "beetle", "eel", "whale", "dolphin",
+            "cobra", "jaguar", "chameleon", "otter", "pangolin", "gecko", "mantis",
+        )
+        return not any(ent in low for ent in named_entities)
+
     def get_trending_topics(
         self, count: int = 5, niche: str = "space", language: str = "en"
     ) -> List[str]:
@@ -1202,8 +1226,9 @@ The following {len(recent_history)} topics have ALREADY been covered and MUST NE
 
 Requirements:
 1. Each topic must evoke intense curiosity, awe, or a shocking revelation within '{canon_niche}'.
-2. Formatted as punchy questions or jaw-dropping statements.
+2. Formatted as punchy statements or curiosity questions grounded in verifiable facts.
 3. Every idea MUST explore a completely DIFFERENT subject strictly matching the requested niche.{non_hist_mandate}
+4. EXPLICIT NAMED ENTITY MANDATE: NEVER output blind riddles or anonymous clickbait without naming the real subject (STRICTLY FORBIDDEN: 'वह कौन सा रहस्यमयी जीव है?', 'Which mysterious creature...?', 'यह अनोखा जानवर'). ALWAYS name the EXACT real animal, species, person, monument, or scientific phenomenon directly inside the topic title (e.g., 'पेरेग्रीन बाज़', 'पिस्तौल झींगा', 'हनी बैजर', 'मिमिक ऑक्टोपस', 'चीता', 'कोमोडो ड्रैगन')!
 5. Randomization Seed: {entropy_seed}.
 
 Return ONLY a valid JSON list of strings, for example:
@@ -1230,7 +1255,7 @@ Return ONLY a valid JSON list of strings, for example:
                         valid_topics: List[str] = []
                         for cand in candidates:
                             cand_str = str(cand).strip()
-                            if not cand_str:
+                            if not cand_str or self._is_vague_riddle_topic(cand_str):
                                 continue
                             if not self._is_topic_similar(cand_str, history + valid_topics):
                                 valid_topics.append(cand_str)

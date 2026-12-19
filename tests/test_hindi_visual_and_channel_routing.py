@@ -752,5 +752,83 @@ def test_app_publish_fb_prefers_fb_variant_and_reads_bom_creds(tmp_path, monkeyp
     assert seen_paths == [fb_vid]
 
 
+def test_hindi_ending_never_duplicates_outro_cta():
+    """ensure_subject_outro_cta strips premature Scene N-1 outro filler and collapses double ending CTAs into 1."""
+    from autotube.scripting.generator import ShortScene, ShortScript, ensure_subject_outro_cta
+
+    # Reproduce the exact double-outro bug from slot_2 (Scene 7 'चैनल से जुड़े रहें' + Scene 8 follow+subscribe)
+    scenes = [
+        ShortScene(scene_number=1, narration="चीते की लचीली रीढ़ की हड्डी इसे 120 किमी/घंटा की रफ्तार देती है।", visual_subject="cheetah running sprint"),
+        ShortScene(scene_number=2, narration="यह एक छलांग में करीब सात मीटर की दूरी तय करता है।", visual_subject="cheetah leap desert"),
+        ShortScene(scene_number=3, narration="यदि आप भी प्रकृति के ऐसे ही अनोखे और रोमांचक रहस्यों के बारे में जानना चाहते हैं तो इस चैनल से जुड़े रहें।", visual_subject="nature mystery documentary"),
+        ShortScene(scene_number=4, narration="ऐसे ही अद्भुत रहस्यों के लिए अभी फॉलो और सब्सक्राइब करें ताकि आने वाला कोई भी नया वीडियो आपसे कभी न छूटे!", visual_subject="cinematic dramatic atmosphere finale"),
+    ]
+    sc = ShortScript(
+        title="चीते की अनोखी सुपरपावर #Shorts",
+        topic="चीते की लचीली रीढ़ का रहस्य",
+        hook=scenes[0].narration,
+        scenes=scenes,
+        narration=" ".join(s.narration for s in scenes),
+        call_to_action="",
+        visual_keywords=[],
+        tags=["#Shorts"],
+    )
+    cleaned = ensure_subject_outro_cta(sc, sc.topic, "hi", is_short=True, target_duration=55)
+
+    assert len(cleaned.scenes) == 3  # Pure-CTA penultimate scene removed!
+    assert "चैनल से जुड़े रहें" not in cleaned.narration
+    assert "ताकि आने वाला" not in cleaned.narration
+    assert cleaned.narration.count("सब्सक्राइब") == 1
+    assert cleaned.narration.count("फॉलो") == 1
+    assert "रीढ़ की हड्डी" in cleaned.scenes[0].narration
+
+    # Also test single final scene stacking factual + 2 CTAs
+    stacked_scenes = [
+        ShortScene(scene_number=1, narration="पेरेग्रीन बाज़ 390 किमी/घंटा से गोता लगाता है।", visual_subject="peregrine falcon diving"),
+        ShortScene(scene_number=2, narration="इसकी आंख की तीसरी झिल्ली इसे हवा से बचाती है। यदि आप भी ऐसे रहस्य पसंद करते हैं तो जुड़े रहें। ऐसे ही अद्भुत रहस्यों के लिए अभी फॉलो और सब्सक्राइब करें!", visual_subject="falcon eye macro"),
+    ]
+    stacked = ShortScript(
+        title="पेरेग्रीन बाज़ #Shorts",
+        topic="पेरेग्रीन बाज़",
+        hook=stacked_scenes[0].narration,
+        scenes=stacked_scenes,
+        narration=" ".join(s.narration for s in stacked_scenes),
+        call_to_action="",
+        visual_keywords=[],
+        tags=["#Shorts"],
+    )
+    cleaned_stacked = ensure_subject_outro_cta(stacked, stacked.topic, "hi", is_short=True, target_duration=50)
+    assert "जुड़े रहें" not in cleaned_stacked.narration
+    assert "तीसरी झिल्ली" in cleaned_stacked.scenes[-1].narration
+    assert cleaned_stacked.narration.count("सब्सक्राइब") == 1
+
+
+def test_hindi_animal_topics_and_scripts_explicitly_name_species():
+    """TrendFinder rejects nameless riddle topics and Animal Secrets fallback explicitly names concrete species."""
+    from autotube.scripting.generator import ScriptGenerator
+    from autotube.scripting.trend_finder import TrendFinder
+
+    # 1. Exact vague riddle topic from slot_2 failure MUST be rejected
+    bad_riddle = "शारीरिक रूप से अपनी रीढ़ की हड्डी को मोड़कर दुनिया के सबसे खतरनाक शिकारी को पल भर में चकमा देने वाला वह कौन सा रहस्यमयी जीव है?"
+    assert TrendFinder._is_vague_riddle_topic(bad_riddle) is True
+
+    # 2. Named animal topic MUST be accepted
+    good_topic = "चीते की अत्यंत लचीली रीढ़ की हड्डी उसे 120 किमी/घंटा पर मुड़ने में कैसे मदद करती है?"
+    assert TrendFinder._is_vague_riddle_topic(good_topic) is False
+
+    # 3. Animal fallback copy MUST explicitly name the real animal (no nameless pronouns)
+    gen = ScriptGenerator.__new__(ScriptGenerator)
+    gen.client = None
+    fb_falcon = gen._generate_fallback_short("पेरेग्रीन बाज़ की 390 किमी/घंटा डाइव और शिकार", target_duration=45, language="hi")
+    assert "पेरेग्रीन बाज़" in fb_falcon.scenes[0].narration
+    assert "390" in fb_falcon.narration
+    assert "प्रकृति" in fb_falcon.narration
+
+    fb_cheetah = gen._generate_fallback_short("चीते की लचीली रीढ़ की हड्डी का रहस्य", target_duration=45, language="hi")
+    assert "चीता" in fb_cheetah.scenes[0].narration
+    assert fb_cheetah.narration.count("सब्सक्राइब") == 1
+
+
+
 
 
