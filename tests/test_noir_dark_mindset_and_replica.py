@@ -779,4 +779,27 @@ def test_english_dark_truth_prompts_fallbacks_and_studio_api(monkeypatch):
     assert "style_mode: (targetLang === 'en' ? 'dark_mindset' : null)" in html
 
 
+def test_noir_mix_and_loudnorm_balances_bgm_and_loudness(tmp_path):
+    """_mix_and_loudnorm normalizes BGM before sidechain ducking and masters loudly without clipping."""
+    import imageio_ffmpeg
+    import subprocess
+    from autotube.video.noir_shorts_renderer import NoirShortsRenderer
+
+    ff = imageio_ffmpeg.get_ffmpeg_exe()
+    vo_wav = tmp_path / "vo.wav"
+    bgm_mp3 = tmp_path / "quiet_bgm.mp3"
+    out_wav = tmp_path / "mixed.wav"
+    subprocess.run([ff, "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=2.0", "-ar", "48000", "-ac", "2", str(vo_wav)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run([ff, "-y", "-f", "lavfi", "-i", "sine=frequency=110:duration=2.5,volume=0.08", "-c:a", "libmp3lame", str(bgm_mp3)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    renderer = NoirShortsRenderer()
+    renderer._mix_and_loudnorm(vo_wav, bgm_mp3, out_wav, duration=2.0, bgm_volume=0.28, voice_dynamics="cinematic")
+    assert out_wav.exists() and out_wav.stat().st_size > 10_000
+    probe = subprocess.run([ff, "-i", str(out_wav), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
+    mean_line = [l for l in probe.stderr.splitlines() if "mean_volume:" in l][-1]
+    mean_db = float(mean_line.split("mean_volume:")[1].split("dB")[0].strip())
+    assert mean_db > -15.5
+
+
+
 

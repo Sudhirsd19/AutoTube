@@ -337,7 +337,7 @@ class NoirShortsRenderer:
         voice: str = "voicestudio_cosmochro",
         custom_audio_path: Optional[Path] = None,
         bgm_path: Optional[Path] = None,
-        bgm_volume: float = 0.18,
+        bgm_volume: float = 0.25,
         character_hint: Optional[str] = "auto",
         watermark_text: str = "@cosmochro",
         output_dir: Optional[Path] = None,
@@ -387,7 +387,7 @@ class NoirShortsRenderer:
         voice: str = "voicestudio_cosmochro",
         custom_audio_path: Optional[Path] = None,
         bgm_path: Optional[Path] = None,
-        bgm_volume: float = 0.18,
+        bgm_volume: float = 0.25,
         character_hint: Optional[str] = "auto",
         watermark_text: str = "@cosmochro",
         output_dir: Optional[Path] = None,
@@ -796,21 +796,22 @@ class NoirShortsRenderer:
         bgm_path: Optional[Path],
         out_wav: Path,
         duration: float,
-        bgm_volume: float = 0.18,
+        bgm_volume: float = 0.25,
         voice_dynamics: str = "cinematic",
     ) -> None:
         from autotube.voice.dynamic_director import normalize_dynamics_mode
 
-        lra = 11 if normalize_dynamics_mode(voice_dynamics) != "off" else 7
+        lra = 8 if normalize_dynamics_mode(voice_dynamics) != "off" else 6
         if bgm_path and bgm_path.exists():
-            vol = max(0.06, min(0.28, float(bgm_volume or 0.18)))
+            vol = max(0.08, min(0.38, float(bgm_volume or 0.25)))
             fade_start = max(0.5, duration - 1.4)
             fc = (
-                f"[1:a]aresample=48000,volume={vol:.3f},afade=t=in:st=0:d=0.6,"
-                f"afade=t=out:st={fade_start:.2f}:d=1.4[bgm];"
-                f"[0:a]aresample=48000[vo];"
+                f"[1:a]aresample=48000,loudnorm=I=-15:TP=-2.0:LRA=6,volume={vol:.3f},"
+                f"afade=t=in:st=0:d=0.6,afade=t=out:st={fade_start:.2f}:d=1.4[bgm_pre];"
+                f"[0:a]aresample=48000,asplit=2[vo][vo_sc];"
+                f"[bgm_pre][vo_sc]sidechaincompress=threshold=0.05:ratio=2.4:attack=25:release=320[bgm];"
                 f"[vo][bgm]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,"
-                f"loudnorm=I=-14:TP=-1.0:LRA={lra}[out]"
+                f"loudnorm=I=-12.5:TP=-1.0:LRA={lra}[out]"
             )
             subprocess.run(
                 [self.ffmpeg, "-y", "-i", str(voice_wav), "-stream_loop", "-1", "-i", str(bgm_path),
@@ -819,7 +820,7 @@ class NoirShortsRenderer:
             )
         else:
             subprocess.run(
-                [self.ffmpeg, "-y", "-i", str(voice_wav), "-af", f"loudnorm=I=-14:TP=-1.0:LRA={lra}",
+                [self.ffmpeg, "-y", "-i", str(voice_wav), "-af", f"loudnorm=I=-12.5:TP=-1.0:LRA={lra}",
                  "-ar", "48000", "-ac", "2", str(out_wav)],
                 check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
