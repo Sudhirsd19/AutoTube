@@ -716,6 +716,7 @@
               <label for="director-target-duration" class="text-[11px] font-semibold text-slate-300">Duration:</label>
               <select id="director-target-duration" onchange="onTargetDurationChange()" class="bg-black/80 text-brand-cyan text-xs font-bold rounded px-2 py-1 border border-slate-700 focus:outline-none focus:border-brand-cyan cursor-pointer">
                 <option value="30">30s (Quick Hook)</option>
+                <option value="35">35s (Noir Dark Truth)</option>
                 <option value="45">45s (Action)</option>
                 <option value="55" selected>55s (Default / Sweet Spot)</option>
                 <option value="60">60s (Max Short)</option>
@@ -3903,17 +3904,21 @@
       const bgmVolSlider = document.getElementById('slider-bgm-volume');
       const bgmVolVal = document.getElementById('val-bgm-volume');
 
+      const durSelect = document.getElementById('director-target-duration');
+
       if (lang === 'hi' && btnHi) {
         btnHi.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-purple-600 text-white shadow-md';
         if (pubChSelect) pubChSelect.value = 'hindi';
         if (voiceSelect && (voiceSelect.value.startsWith('en_') || voiceSelect.value === 'auto' || voiceSelect.value === 'hi_astro_vibes_male' || voiceSelect.value === 'voicestudio_cosmochro')) voiceSelect.value = 'Charon';
         if (vModeSelect && vModeSelect.value === 'dark_noir') vModeSelect.value = 'multi_cinematic';
+        if (durSelect && durSelect.value === '35') durSelect.value = '55';
         toggleEnglishNoirUI(false);
       } else if (lang === 'hinglish' && btnHinglish) {
         btnHinglish.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-purple-600 text-white shadow-md';
         if (pubChSelect) pubChSelect.value = 'hindi';
         if (voiceSelect && (voiceSelect.value.startsWith('en_') || voiceSelect.value === 'auto' || voiceSelect.value === 'hi_astro_vibes_male' || voiceSelect.value === 'voicestudio_cosmochro')) voiceSelect.value = 'Charon';
         if (vModeSelect && vModeSelect.value === 'dark_noir') vModeSelect.value = 'multi_cinematic';
+        if (durSelect && durSelect.value === '35') durSelect.value = '55';
         toggleEnglishNoirUI(false);
       } else if (lang === 'en' && btnEn) {
         btnEn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-purple-600 text-white shadow-md';
@@ -3922,6 +3927,7 @@
         if (typeof syncNoirVoiceCardsFromSelect === 'function') syncNoirVoiceCardsFromSelect();
         if (bgmSelect) bgmSelect.value = 'noir_piano';
         if (vModeSelect) vModeSelect.value = 'dark_noir';
+        if (durSelect && durSelect.value === '55') durSelect.value = '35';
         if (subSelect) subSelect.value = 'cinematic';
         if (speedSlider) speedSlider.value = '0.96';
         if (speedVal) speedVal.textContent = '0.96x (Calm / Dark Mindset)';
@@ -4344,7 +4350,8 @@
             video_format: studioVideoFormat,
             target_platform: studioTargetPlatform || 'youtube',
             is_direct_clip: window.isDirectClipMode || false,
-            target_duration: targetSec
+            target_duration: targetSec,
+            style_mode: (targetLang === 'en' ? 'dark_mindset' : null)
           }),
           signal: controller.signal
         });
@@ -4436,7 +4443,8 @@
             language: targetLang,
             video_format: studioVideoFormat,
             target_platform: studioTargetPlatform || 'youtube',
-            target_duration: targetSec
+            target_duration: targetSec,
+            style_mode: (targetLang === 'en' ? 'dark_mindset' : null)
           }),
           signal: controller.signal
         });

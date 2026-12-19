@@ -285,6 +285,31 @@ CRITICAL RULES:
         # Smart rule-based sentence compression fallback (<1ms)
         return self._condense_rule_based(script_text, max_words=max_words)
 
+    _DARK_TRUTH_KEYWORDS = (
+        "dark mindset", "dark psychology", "stoic", "betrayal", "loyalty", "silence",
+        "fake friend", "fake people", "narcissist", "manipulat", "self-respect", "respect",
+        "lonely", "loneliness", "alone", "discipline", "trust", "overthink", "pain",
+        "heartbreak", "toxic", "ego", "self-worth", "worth", "regret", "revenge",
+        "boundaries", "detach", "emotional", "attachment", "broken", "ignore", "kindness",
+        "used", "outgrow", "noir", "cold truth", "silent", "mindset", "hurts", "missed",
+    )
+
+    def _is_dark_noir_english(
+        self,
+        combined_lower: str,
+        is_hindi: bool,
+        is_hinglish: bool,
+        style_mode: Optional[str] = None,
+        is_doc_topic: bool = False,
+    ) -> bool:
+        if is_hindi or is_hinglish:
+            return False
+        if str(style_mode or "").strip().lower() in ("dark_mindset", "dark_psychology", "noir", "noir_bw"):
+            return True
+        if is_doc_topic:
+            return False
+        return any(k in combined_lower for k in self._DARK_TRUTH_KEYWORDS)
+
     def _generate_smart_fallback_story(
         self,
         raw_input: str,
@@ -292,6 +317,7 @@ CRITICAL RULES:
         language: str = "hi",
         is_long: bool = False,
         target_platform: str = "youtube",
+        style_mode: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Generate an authentic, deeply thrilling 100-word story with complete scenes, titles, and hooks when AI API is unavailable."""
         t_clean = (topic or raw_input).strip()
@@ -427,29 +453,52 @@ CRITICAL RULES:
                 tags = ["#MysteryFacts", "#HinglishFacts", "#MindBlowing"] + default_tags[:2]
 
         else:
+            is_dark_en = self._is_dark_noir_english(
+                combined_lower,
+                is_hindi=is_hindi,
+                is_hinglish=is_hinglish,
+                style_mode=style_mode,
+                is_doc_topic=(is_amazon or is_rebirth or is_bermuda or is_vedic or is_space),
+            )
             if is_amazon:
-                hook = "If you think the Amazon rainforest is just trees and rivers, the next 40 seconds will terrify you!"
-                body = "Sunlight never even reaches the jungle floor. A single sting from the bullet ant feels like a gunshot wound! The two-inch poison dart frog carries enough venom to kill ten adults, while thirty-foot green anacondas swallow entire prey whole in seconds."
-                cliffhanger = f"Would you dare spend one night alone in the Amazon? Comment below, LIKE this video, and {sub_en} for more spine-chilling real stories!"
+                hook = "If you think the Amazon rainforest is just trees and rivers, the next 40 seconds will shatter that illusion!"
+                body = "Sunlight never even reaches the jungle floor. A single sting from the bullet ant feels like a live gunshot wound, the two-inch poison dart frog carries enough venom to drop ten adults, and thirty-foot green anacondas vanish silently with whole prey before the water even ripples."
+                cliffhanger = f"Be honest—could you survive even ONE night out there? Drop 'YES' or 'NO' below and {sub_en}"
                 titles = [
                     f"3 Most Terrifying Creatures in the Amazon! 😱{suffix}",
                     f"One Mistake and You Are Gone! ⚠️ Amazon Rainforest{suffix}",
-                    f"The Dark Mysteries of the Amazon Jungle{suffix}",
+                    f"The Dark Truth About the Amazon Jungle{suffix}",
                 ]
-                pinned = "Would you dare enter the Amazon rainforest? Comment below! 👇"
+                pinned = "Be honest—would you survive ONE night in the deep Amazon? Type 'YES' or 'NO' and why 👇"
                 tags = ["#AmazonRainforest", "#WildlifeMysteries", "#DangerousAnimals", "#NatureFacts"] + default_tags[:2]
-            else:
-                clean_name = re.sub(r"[^a-zA-Z0-9\s]", "", t_clean)[:35].strip() or "This Mystery"
-                hook = f"If you think you know the real story behind {clean_name}, the next 40 seconds will shatter your reality!"
-                body = f"Classified records and investigative eyewitness accounts reveal astonishing details about {clean_name} that mainstream history hid for decades. The official explanation barely scratches the surface of what truly happened behind closed doors."
-                cliffhanger = f"What do you think really happened? Tell us in the comments below, LIKE this video, and {sub_en} to unlock more unsolved mysteries!"
+            elif is_dark_en and not is_long:
+                clean_name = re.sub(r"[^a-zA-Z0-9\s]", "", t_clean)[:32].strip() or "Silent Betrayal"
+                hook = "Notice who goes quiet the moment you stop fixing everyone else's mess."
+                body = (
+                    f"The coldest truth behind {clean_name.lower()} isn't that people change—it's realizing they only loved how useful you were. "
+                    "You kept trading your sleep and loyalty for people who never noticed you breaking at two in the morning. "
+                    "The night you stop begging is the night their real face slips out."
+                )
+                cliffhanger = "Be honest—who came to mind first? Drop '100%' if silence became your boundary."
                 titles = [
-                    f"The Unsolved Secret of {clean_name}! 😱{suffix}",
-                    f"99% of People Have No Idea! ⚠️ {clean_name}{suffix}",
-                    f"The Shocking Classified Truth Revealed{suffix}",
+                    f"The Cold Truth About {clean_name} #Shorts",
+                    f"Notice Who Disappears When You Stop Being Useful #Shorts",
+                    f"You Didn't Lose Them—You Outgrew Their Silence #Shorts",
                 ]
-                pinned = "What do you think is the real truth? Let us know below! 👇"
-                tags = ["#UnsolvedMysteries", "#ShockingFacts", "#ClassifiedHistory"] + default_tags[:2]
+                pinned = "💔 Be honest—did you stay too long because you loved their potential, or feared being alone? Drop 'ME' if silence taught you this 👇"
+                tags = ["#Shorts", "#DarkPsychology", "#DarkMindset", "#ColdTruth"] + default_tags[:2]
+            else:
+                clean_name = re.sub(r"[^a-zA-Z0-9\s]", "", t_clean)[:35].strip() or "This Truth"
+                hook = f"Stop scrolling—what you think you know about {clean_name} is missing the darkest piece of the truth."
+                body = f"Look closer at {clean_name} and you realize why most people never question the surface story. Behind closed doors, hidden motives and uncomfortable patterns nobody dares admit publicly have quietly shaped every outcome."
+                cliffhanger = f"Be honest—did you see that coming, or did it hit closer than expected? Type '1' or '2' below and {sub_en}"
+                titles = [
+                    f"The Unspoken Truth Behind {clean_name}! ⚠️{suffix}",
+                    f"Nobody Warns You About {clean_name} Until It Happens{suffix}",
+                    f"The Dark Reality of {clean_name}{suffix}",
+                ]
+                pinned = "⚡ Honest question—did this hit closer to real life than you expected? Drop your take below! 👇"
+                tags = ["#DarkTruth", "#ShockingFacts", "#Psychology"] + default_tags[:2]
 
         full_narration = f"{hook} {body} {cliffhanger}"
         if not is_long and len(full_narration.split()) > 148:
@@ -481,6 +530,7 @@ CRITICAL RULES:
         video_format: str = "short",
         target_platform: str = "youtube",
         target_duration: int = 55,
+        style_mode: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Enhance user's script or 1-line concept into a viral script formatted for Short or Long video."""
         lang_lower = (language or "hi").lower()
@@ -510,10 +560,30 @@ CRITICAL RULES:
         is_long = (video_format == "landscape_long")
         gemini_key = os.getenv("GEMINI_API_KEY", "") or getattr(self.cfg, "gemini_api_key", "")
 
-        target_duration = int(target_duration or 55)
-        calc_words = int(target_duration * 2.55)
-        min_w = max(35, calc_words - 8)
-        max_w = calc_words + 6
+        combined_low = f"{raw_input or ''} {topic or ''}".lower()
+        is_doc_en = any(
+            k in combined_low
+            for k in (
+                "amazon", "rainforest", "bermuda", "black hole", "space", "nasa",
+                "punarjanam", "reincarnation", "gita", "krishna", "ocean", "titanic",
+                "pyramid", "roswell", "area 51", "ancient",
+            )
+        )
+        is_dark_noir_en = self._is_dark_noir_english(
+            combined_low,
+            is_hindi=is_hindi,
+            is_hinglish=is_hinglish,
+            style_mode=style_mode,
+            is_doc_topic=is_doc_en,
+        )
+
+        target_duration = int(target_duration or (35 if (is_dark_noir_en and not is_long) else 55))
+        if is_dark_noir_en and not is_long and target_duration <= 40:
+            min_w, max_w = 58, 82
+        else:
+            calc_words = int(target_duration * 2.55)
+            min_w = max(35, calc_words - 8)
+            max_w = calc_words + 6
 
         target_words = "350 to 500 words (3.0 to 4.5 minutes documentary length)" if is_long else f"{min_w} to {max_w} words (strictly {target_duration} seconds target)"
         format_desc = "16:9 Landscape Documentary Video" if is_long else ("9:16 Vertical Facebook Reel" if is_fb else "9:16 Vertical YouTube Short")
@@ -583,27 +653,44 @@ CRITICAL RULES:
                     default_titles = [f"{topic or 'Mystery'} Revealed {'#Shorts' if not is_long else ''}"]
 
                 else:
-                    lang_mandate = """LANGUAGE MANDATE: VIRAL ENGLISH
-- Write the narration in high-energy, suspenseful English with viral pacing and dramatic hooks."""
+                    if is_dark_noir_en and not is_long:
+                        lang_mandate = """LANGUAGE & EMOTIONAL MANDATE: VIRAL DARK TRUTH / EMOTIONAL NOIR ENGLISH (@cosmochro)
+- Write a deeply human, raw, painful Dark Mindset / Dark Psychology spoken monologue in intimate second-person ("you") storytelling that hits viewers straight in the chest.
+- Zero generic listicles, zero clinical textbook jargon, zero "Welcome back / Did you know". Make every single line feel unspoken, devastatingly relatable, and real (betrayal, quiet pain, outgrowing fake people, boundaries, losing yourself trying to keep others happy)."""
 
-                    hook_examples = """- Examples of 3-second opening hook styles (in English):
-     * Paradox / Pattern Interrupt: "If you think you are in full control of your decisions, the next 30 seconds will completely shatter your reality!"
-     * Forbidden Incident: "In 1935, a four-year-old girl revealed classified details that baffled top scientists and government investigators..."
-     * The 99% Rule: "99% of people have no idea why world governments kept this incident top-secret for over 50 years!"
+                        hook_examples = """- Examples of 0-2 second chest-hitting opening hooks:
+     * Silent Betrayal Mirror: "Notice who goes quiet the exact second you stop fixing their mess."
+     * Outgrowing Fake Love: "The hardest pill to swallow is realizing who only loved the version of you they could use."
+     * 2 AM Emotional Wound: "You didn't lose your softness overnight—you got tired of bleeding for people who never noticed."
 """
 
-                    if is_fb:
-                        outro_examples = """     A. Mind-Bending Question / Open Loop: Leave a provocative question ringing in their head (e.g. "Was this real documented proof of the impossible, or science's greatest unsolved mystery?").
-     B. Polarized Comment Debate Trigger: Challenge the viewer to comment their answer (e.g. "If you believe this is real, type 'YES' or 'NO' in the comments!").
-     C. High-Conversion Identity & Part 2 Follow Trigger: Compel them to follow your Facebook page based on identity and exclusive revelations (e.g. "If you are among the 1% who demand the unfiltered truth, hit FOLLOW on this page right now so you never miss Part 2!")."""
-                        default_titles = [f"{topic or 'Mystery'} Revealed {'#Reels #FacebookReels' if not is_long else ''}"]
+                        outro_examples = """     A. Devastating Emotional Punchline: End on one haunting realization that forces the viewer to pause and feel it ("And once you see it, their apologies sound like noise.").
+     B. Confession / Identity Comment Trigger (4-8 words): Pair it immediately with a crisp interactive trigger ("Be honest—who came to mind in the first two seconds?" OR "Drop '100%' if silence became your boundary.").
+     C. ZERO CRINGE CTA: STRICTLY FORBIDDEN to say 'Subscribe', 'Like this video', or 'Follow for Part 2' in spoken narration! Make the final line loop cleanly back into the opening hook."""
+                        default_titles = [f"The Cold Truth About {topic or 'Silence'} #Shorts"]
+                        default_pinned = "💔 Be honest—did you stay too long because you loved their potential, or feared being alone? Drop 'ME' if this hit close to home. 👇"
                     else:
-                        outro_examples = """     A. Mind-Bending Question / Open Loop: Leave a provocative question ringing in their head (e.g. "Was this real documented proof of the impossible, or science's greatest unsolved mystery?").
-     B. Polarized Comment Debate Trigger: Challenge the viewer to comment their answer (e.g. "If you believe this is real, type 'YES' or 'NO' in the comments!").
-     C. High-Conversion Identity & Part 2 Subscribe Trigger: Compel them to subscribe based on identity and exclusive revelations (e.g. "If you are among the 1% who demand the unfiltered truth, hit SUBSCRIBE right now so you never miss Part 2!")."""
-                        default_titles = [f"{topic or 'Mystery'} Revealed {'#Shorts' if not is_long else ''}"]
+                        lang_mandate = """LANGUAGE MANDATE: GRIPPING EMOTIONAL ENGLISH STORYTELLING
+- Write vivid, high-stakes, emotionally magnetic English with visceral pattern-interrupt hooks, unexpected psychological turns, and strong audience comment triggers."""
 
-                    default_pinned = "What do you think really happened? Comment below 👇"
+                        hook_examples = """- Examples of 0-2 second scroll-stopper hooks (in English):
+     * Personal Paradox / Mirror: "Stop scrolling—what you think protects you every day is quietly stealing years from your life."
+     * Unspoken Dark Truth: "Everyone hears about the miracle—almost nobody survives the brutal truth hidden underneath it."
+     * High-Stakes Question: "If you were locked inside that room for sixty seconds, here is why almost nobody would make it back out."
+"""
+
+                        if is_fb:
+                            outro_examples = """     A. Gut-Punch Twist / Open Loop: End with an emotional shock or lingering irony ("And that was the moment everyone realized the warning had been ignored too late.").
+     B. Comment Debate Trigger: Spark immediate replies ("Be honest—would you have risked it? Type 'YES' or 'NO' in the comments!").
+     C. Crisp Follow Bridge: End concisely ("Hit FOLLOW for the truths nobody tells you!") without sounding needy."""
+                            default_titles = [f"The Unspoken Truth Behind {topic or 'This Mystery'} {'#Reels #FacebookReels' if not is_long else ''}"]
+                        else:
+                            outro_examples = """     A. Gut-Punch Twist / Open Loop: End with an emotional shock or lingering irony ("And that was the moment everyone realized the warning had been ignored too late.").
+     B. Comment Debate Trigger: Spark immediate replies ("Be honest—would you survive that choice? Drop '1' or '2' below!").
+     C. Crisp Subscribe Bridge: End concisely ("Subscribe if you want the unfiltered truth!") without begging."""
+                            default_titles = [f"The Unspoken Truth Behind {topic or 'This Mystery'} {'#Shorts' if not is_long else ''}"]
+
+                        default_pinned = "⚡ Honest question—did that ending surprise you, or hit closer to real life? Type '1' or '2' and tell us why 👇"
 
                 if is_long:
                     duration_mandate = """CRITICAL DOCUMENTARY DURATION MANDATE:
@@ -647,15 +734,15 @@ STRICT RETENTION & GROWTH BLUEPRINT:
    - At the 15-20 second mark, introduce an unexpected contradiction, twist, or classified revelation that locks the viewer in until the final second.
    - Present intriguing evidence, twists, or real eyewitness facts without unnecessary fluff.
 
-3. THE ENGAGEMENT & OUTRO CTA (MANDATORY):
-   - The ending MUST NOT just stop. It must include 3 distinct psychological elements:
+3. THE ENGAGEMENT & COMMENT-MAGNET ENDING (MANDATORY):
+   - The ending MUST NOT just stop. It must include these psychological elements:
 {outro_examples}
-   - STRICT RULE: NEVER use weak begging phrases ("like karein aur support karein" is 100% prohibited). Frame following/subscribing as joining an elite group or unlocking the upcoming revelation!
+   - {"STRICT RULE: ZERO 'subscribe', 'follow', or 'like' begging in spoken narration! End on a deep chest-hitting truth + crisp comment mirror trigger." if (is_dark_noir_en and not is_long) else 'STRICT RULE: NEVER use weak begging phrases ("like karein aur support karein" is 100% prohibited). Frame following/subscribing as joining an elite group or unlocking the upcoming revelation!'}
 
 Output STRICT JSON with these keys:
-- "hook": The explosive opening 1-2 sentences (the 3-second hook).
-- "body": The main high-tension story scenes.
-- "cliffhanger": The closing question + comment debate trigger + Like & {'Follow' if is_fb else 'Subscribe'} CTA.
+- "hook": The explosive opening 1-2 sentences (the 0-2 second scroll-stopper hook).
+- "body": The high-tension emotional/story scenes.
+- "cliffhanger": {"The devastating closing truth + raw viewer confession/comment trigger (ZERO subscribe/follow CTA)." if (is_dark_noir_en and not is_long) else f"The closing question + comment debate trigger + Like & {'Follow' if is_fb else 'Subscribe'} CTA."}
 - "full_narration": Complete continuous script combining hook + body + cliffhanger seamlessly (without any scene headings or bracketed labels).
 - "titles": Array of 3 viral, high-CTR {'Facebook Reel' if is_fb else 'YouTube video'} titles (include relevant emojis, and {'#Reels #FacebookReels' if (is_fb and not is_long) else ('#Shorts' if not is_long else '')}).
 - "pinned_comment": Provocative debate question for pinned comments to drive 100+ replies.
@@ -735,7 +822,14 @@ Output STRICT JSON with these keys:
                 print_warning(f"AI script enhancer error: {e}. Switching to instant smart story fallback...")
 
         # Instant Smart Story Fallback (0ms, 100% complete story)
-        return self._generate_smart_fallback_story(raw_input, topic=topic, language=language, is_long=is_long, target_platform=target_platform)
+        return self._generate_smart_fallback_story(
+            raw_input,
+            topic=topic,
+            language=language,
+            is_long=is_long,
+            target_platform=target_platform,
+            style_mode=style_mode,
+        )
 
     def generate_voice_audition(
         self,

@@ -627,3 +627,156 @@ def test_youtube_cookies_inspection_and_resilient_fallback(tmp_path, monkeypatch
     assert (tmp_root / "config" / "youtube_cookies.txt").exists()
 
 
+def test_english_dark_truth_prompts_fallbacks_and_studio_api(monkeypatch):
+    """English Shorts across AutoPilot, Studio API, Replica, and Noir SEO produce emotional Dark Truth + comment hooks."""
+    from autotube.media.director_engine import DirectorEngine
+    from autotube.scripting.generator import ScriptGenerator, generate_polarizing_debate_comment
+    from autotube.scripting.prompts import DARK_MINDSET_SHORTS_PROMPT
+
+    # 1. System prompt enforces 0-2s chest-hitting hook, emotional Dark Truth, comment trigger, and zero cringe CTA
+    assert "DIL PE LAGE" in DARK_MINDSET_SHORTS_PROMPT
+    assert "COMMENT-MAGNET ENDING" in DARK_MINDSET_SHORTS_PROMPT
+    assert "STRICTLY FORBIDDEN to say \"Subscribe\"" in DARK_MINDSET_SHORTS_PROMPT
+
+    # 2. Pinned debate comment generator routes Dark Truth topics to visceral confession/choice prompts
+    c_betrayal = generate_polarizing_debate_comment("Silent Betrayal & Fake Loyalty", language="en")
+    c_silence = generate_polarizing_debate_comment("Why Silence Exposes Fake Friends", language="en")
+    assert any(tok in c_betrayal for tok in ("Drop 'ME'", "Type '1'", "Drop '100%'", "Agree or disagree"))
+    assert "Mind Mystery" not in c_betrayal
+    assert "Mind Mystery" not in c_silence
+
+    # 3. AutoPilot generate_short_script user prompt never injects 'Follow and subscribe' into dark_mindset
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    captured_prompts = []
+
+    class CapturingModels:
+        def generate_content(self, model, contents, config=None):
+            captured_prompts.append(contents)
+            return SimpleNamespace(
+                text=json.dumps({
+                    "title": "Notice Who Goes Quiet When You Stop Fixing Everything #Shorts",
+                    "topic": "Silent Betrayal",
+                    "hook": "Notice who suddenly goes quiet the second you stop fixing their mess.",
+                    "scenes": [
+                        {"scene_number": 1, "narration": "Notice who suddenly goes quiet the second you stop fixing their mess.", "visual_subject": "man walking rain night", "visual_description": "Man walking alone in dark rain", "search_keywords": ["man walking rain", "dark night street"]},
+                        {"scene_number": 2, "narration": "You spent years handing out loyalty to people who only loved your silence.", "visual_subject": "silent stare dark eyes", "visual_description": "Cold quiet stare in dark room", "search_keywords": ["silent stare", "noir eyes"]},
+                        {"scene_number": 3, "narration": "And here is the darkest truth: they never noticed when you were breaking.", "visual_subject": "shadow mirror alone", "visual_description": "Shadow standing before dark mirror", "search_keywords": ["shadow mirror", "lonely man dark"]},
+                        {"scene_number": 4, "narration": "The night you stop begging for closure, their real face shows itself.", "visual_subject": "joker dark smile", "visual_description": "Dark knowing smile in low key lighting", "search_keywords": ["joker smile", "dark cinema"]},
+                        {"scene_number": 5, "narration": "Be honest—who came to mind first?", "visual_subject": "empty street fog night", "visual_description": "Empty misty noir alley", "search_keywords": ["empty street fog", "noir night"]},
+                    ],
+                    "narration": (
+                        "Notice who suddenly goes quiet the second you stop fixing their mess. "
+                        "You spent years handing out loyalty to people who only loved your silence. "
+                        "And here is the darkest truth: they never noticed when you were breaking. "
+                        "The night you stop begging for closure, their real face shows itself. "
+                        "Be honest—who came to mind first?"
+                    ),
+                    "call_to_action": "Be honest—who came to mind first?",
+                    "visual_keywords": ["man walking rain night", "silent stare dark eyes", "shadow mirror alone"],
+                    "tags": ["#Shorts", "#DarkPsychology", "#DarkMindset"],
+                    "pinned_comment": "Be honest—who crossed your mind in the first two seconds? Drop '100%' below 👇",
+                    "estimated_duration_sec": 32,
+                })
+            )
+
+    gen = ScriptGenerator.__new__(ScriptGenerator)
+    gen.client = SimpleNamespace(models=CapturingModels())
+    captured_prompts = []
+
+    short_out = gen.generate_short_script(
+        "Dark Psych: Outgrowing Fake Loyalty",
+        target_duration=35,
+        language="en",
+        niche_hint="dark_psychology",
+    )
+    assert captured_prompts
+    assert "Follow and subscribe" not in captured_prompts[0]
+    assert "Comment-Trigger" in captured_prompts[0]
+    assert "subscribe" not in short_out.narration.lower()
+    assert "?" in short_out.scenes[-1].narration
+
+    # 4. Offline Dark Truth fallback & Noir SEO keep strong emotional hook + comment trigger without cringe CTA
+    gen.client = None
+    fb = gen._generate_fallback_short("Dark Mindset: Betrayal & Self-Respect", target_duration=35, language="en")
+    assert len(fb.scenes) == 5
+    assert 55 <= len(fb.narration.split()) <= 85
+    assert "subscribe" not in fb.narration.lower()
+    assert "?" in fb.scenes[-1].narration
+    assert "#Shorts" in fb.title
+
+    # 5. Director Studio API accepts style_mode='dark_mindset' & target_duration=35 cleanly
+    with patch("autotube.media.director_engine.get_config", return_value=SimpleNamespace(gemini_api_key="")):
+        client = TestClient(app)
+        resp = client.post(
+            "/api/director/enhance_script",
+            json={
+                "raw_script": "Stop being too kind to people who take you for granted",
+                "language": "en",
+                "video_format": "short",
+                "target_duration": 35,
+                "style_mode": "dark_mindset",
+            },
+        )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["success"] is True
+    assert not any("\u0900" <= c <= "\u097f" for c in data["full_narration"])
+    assert 50 <= data["word_count"] <= 95
+    assert "subscribe" not in data["full_narration"].lower()
+    assert "#Shorts" in data["titles"][0]
+    assert "What do you think really happened" not in data["pinned_comment"]
+    assert any(k in data["pinned_comment"] for k in ("Drop", "Type", "Be honest"))
+
+    # Also verify enhance_script_with_ai sends EMOTIONAL NOIR + ZERO CRINGE CTA prompt when Gemini is active
+    studio_prompts = []
+
+    class CapturingStudioModels:
+        def generate_content(self, model, contents, config=None):
+            studio_prompts.append(contents)
+            return SimpleNamespace(
+                text=json.dumps({
+                    "hook": "Notice who goes quiet the exact second you stop fixing their mess.",
+                    "body": "You spent years handing your loyalty to people who only loved how useful you were. The night you finally walk away quietly is the night their real face slips out.",
+                    "cliffhanger": "Be honest—who came to mind first? Drop '100%' if silence became your boundary.",
+                    "full_narration": (
+                        "Notice who goes quiet the exact second you stop fixing their mess. "
+                        "You spent years handing your loyalty to people who only loved how useful you were. "
+                        "The night you finally walk away quietly is the night their real face slips out. "
+                        "Be honest—who came to mind first? Drop '100%' if silence became your boundary."
+                    ),
+                    "titles": ["Notice Who Goes Quiet When You Stop Being Useful #Shorts"],
+                    "pinned_comment": "Be honest—who crossed your mind first? Drop 'ME' below 👇",
+                    "tags": ["#Shorts", "#DarkPsychology", "#DarkMindset"],
+                })
+            )
+
+    with patch("google.genai.Client", return_value=SimpleNamespace(models=CapturingStudioModels())), \
+         patch("autotube.media.director_engine.get_config", return_value=SimpleNamespace(gemini_api_key="fake-key")):
+        ai_res = DirectorEngine().enhance_script_with_ai(
+            raw_input="People only respect boundaries",
+            language="en",
+            video_format="short",
+            target_duration=35,
+            style_mode="dark_mindset",
+        )
+    assert studio_prompts
+    assert "EMOTIONAL NOIR ENGLISH" in studio_prompts[0]
+    assert "STRICTLY FORBIDDEN to say 'Subscribe'" in studio_prompts[0]
+    assert ai_res["success"] is True
+    assert "subscribe" not in ai_res["full_narration"].lower()
+
+    # 6. Noir SEO offline pinned_comment & Replica fallback use emotional confession hooks
+    with patch("autotube.config.get_config", return_value=SimpleNamespace(gemini_api_key="")):
+        seo = generate_noir_seo_metadata(
+            title="",
+            transcript="Nobody tells you how quiet betrayal actually is until the room goes cold.",
+            preserve_user_title=False,
+        )
+    assert "Drop 'ME'" in seo["pinned_comment"]
+
+    html = (PROJECT_ROOT / "autotube" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'option value="35"' in html
+    assert "style_mode: (targetLang === 'en' ? 'dark_mindset' : null)" in html
+
+
+

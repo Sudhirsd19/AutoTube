@@ -345,6 +345,10 @@ class ScriptEnhanceRequest(BaseModel):
 
     target_platform: Optional[str] = "youtube"
 
+    target_duration: Optional[int] = 55
+
+    style_mode: Optional[str] = None
+
 
 
 
@@ -3597,6 +3601,10 @@ async def enhance_script(req: ScriptEnhanceRequest):
         video_format=req.video_format or "short",
 
         target_platform=getattr(req, "target_platform", "youtube") or "youtube",
+
+        target_duration=req.target_duration or 55,
+
+        style_mode=getattr(req, "style_mode", None),
 
     )
 

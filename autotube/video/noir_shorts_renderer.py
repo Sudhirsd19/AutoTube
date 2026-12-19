@@ -178,13 +178,13 @@ def generate_noir_seo_metadata(
                 f"Character visual vibe: {character_hint or 'dark_mindset'}.\n"
                 f"Seed title: {raw_title or clean_source}\n"
                 f"Spoken voiceover transcript: {clean_transcript[:1000]}\n\n"
-                "Generate clean, authentic metadata directly matching this exact spoken monologue.\n"
+                "Generate clean, authentic, high-retention metadata directly matching this exact spoken monologue.\n"
                 "Return strict JSON only:\n"
                 "{\n"
-                '  "title": "punchy complete Dark Psychology title (50-85 chars, complete phrase, never cut mid-word) ending with #Shorts (no brackets like [Video], no fake numbers)",\n'
-                '  "summary": "2 crisp psychological sentences capturing the lesson from the spoken words.",\n'
-                '  "hashtags": ["#Shorts", "#DarkPsychology", "#StoicMindset", "#Mindset", "<4 more topic-specific hashtags>"],\n'
-                '  "pinned_comment": "One thought-provoking debate question ending with a short prompt for viewers to reply."\n'
+                '  "title": "piercing complete Dark Truth / Psychology title (50-85 chars, complete phrase, never cut mid-word) ending with #Shorts (no brackets like [Video], no fake numbers)",\n'
+                '  "summary": "2 raw, emotionally resonant psychological sentences capturing the dark truth from the spoken words.",\n'
+                '  "hashtags": ["#Shorts", "#DarkPsychology", "#DarkMindset", "#ColdTruth", "<4 more topic-specific hashtags>"],\n'
+                '  "pinned_comment": "A heart-hitting confession or Type 1 vs Type 2 debate trigger tied to this exact pain/truth so viewers immediately reply with their story or choice (e.g., \'Be honest—did you learn this from betrayal or silence? Type 1 for Betrayal, 2 for Silence 👇\')."\n'
                 "}"
             )
             for model_name in CANDIDATE_MODELS:
@@ -270,15 +270,21 @@ def generate_noir_seo_metadata(
         f"{hashtags_line}"
     )
 
-    # 4. Build Engaging Pinned Comment
+    # 4. Build Engaging Pinned Comment (emotional confession / polarizing choice trigger)
     if ai_pinned and "jab aap" not in ai_pinned.lower():
         final_pinned = ai_pinned
     else:
         first_hook = re.split(r"[.!?]", clean_transcript)[0].strip() if clean_transcript else ""
         if first_hook and len(first_hook.split()) >= 4:
-            final_pinned = f'"{first_hook[:110].strip()}" — Have you experienced this in real life? Type YES or NO below 👇'
+            final_pinned = (
+                f'"{first_hook[:105].strip()}" — Be honest: did you learn this the hard way? '
+                "Drop 'ME' if it still stings, or tell us why below 👇"
+            )
         else:
-            final_pinned = "Silence reveals what words try to hide. Agree or disagree? Comment below 👇"
+            final_pinned = (
+                "💔 Silence isn't empty—it's the moment you see everyone clearly. "
+                "Type '1' if you cut people off quietly, or '2' if you confront them 👇"
+            )
 
     return {
         "title": final_title,

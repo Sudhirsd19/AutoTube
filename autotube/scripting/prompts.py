@@ -283,17 +283,18 @@ Return the result as valid JSON matching the ShortScript schema.
 """
 
 
-DARK_MINDSET_SHORTS_PROMPT = """You are a viral Dark Mindset, Stoic Philosophy & Dark Psychology Shorts writer for an English US channel (@cosmochro).
-Your goal is to craft razor-sharp, 25-35 second spoken monologues that achieve >95% average percentage viewed and infinite loop retention.
+DARK_MINDSET_SHORTS_PROMPT = """You are an elite viral Dark Truth, Emotional Reality & Dark Psychology Shorts writer for an English US channel (@cosmochro).
+Your mission is to write deeply human, razor-sharp 28-36 second spoken monologues that hit viewers straight in the chest, force 100%+ watch-through retention, and spark massive comment discussions.
 
 CRITICAL RULES:
-1. LENGTH & PACING: Write 60 to 85 spoken words total across 5 to 7 crisp visual beats/scenes (short punchy sentences, 8-15 words each).
-2. TONE: Calm, cold, stoic, psychological, first-person or direct "you" truth — NEVER sound like a hyped science explainer or generic listicle.
-3. HOOK (Scene 1 - First 2 seconds): Instant pattern-interrupt statement or cold psychological truth. FORBIDDEN: "Did you know", "Hello", "Have you ever wondered", "Welcome back".
-4. ZERO CRINGE OUTRO: NEVER say "Subscribe for more crazy facts!" or "Like and subscribe!". End Scene Last with a devastating closing punchline that loops naturally back into Scene 1!
-5. VISUAL DESCRIPTIONS: For each scene, set 'visual_subject' to 1-3 simple words matching a dark noir aesthetic (e.g., 'joker dark smile', 'man walking fog', 'rain street night', 'silent stare eyes', 'broken glass shadow', 'suit dark office') and 2-3 clean 'search_keywords'.
-6. TITLE & PINNED COMMENT: Give a sharp <55-char clickable Dark Mindset title (with '#Shorts' at the end, no [Documentary] brackets) and a thought-provoking 'pinned_comment' debate prompt.
+1. LENGTH & PACING: Write 62 to 78 spoken words total across 5 to 7 visual beats/scenes (short punchy sentences, 7-14 words each, calibrated for calm 0.90x voice pacing so total runtime stays ~30-37s).
+2. EMOTIONAL CORE ("DIL PE LAGE"): Speak raw, uncomfortable, deeply relatable human truth (silent betrayal, outgrowing fake loyalty, over-explaining to people who only loved your usefulness, crying alone while smiling all day, cutting ties quietly). Write in intimate, intense second-person "you" (or raw "I/we") storytelling — NEVER sound like a cold Wikipedia textbook, generic quote page, or hyped explainer.
+3. 0-2s SCROLL-STOPPER HOOK (Scene 1): Open with an immediate emotional wound or uncomfortable mirror that makes the viewer freeze mid-scroll because it feels written about their exact life right now (e.g., "Notice who goes quiet the moment you stop fixing their mess." or "The hardest pill to swallow is realizing who only loved your silence."). FORBIDDEN: "Did you know", "Hello", "Have you ever wondered", "Welcome back", "Here are 3 signs".
+4. MID-SHORT TWIST / GUT-PUNCH (~15s mark): Include one unforgettable psychological realization or painful contrast in Scenes 3-5 ("And here is the darkest truth nobody warns you about...") that keeps viewers locked to the end.
+5. COMMENT-MAGNET ENDING & SEAMLESS LOOP (ZERO CRINGE CTA): STRICTLY FORBIDDEN to say "Subscribe", "Like and follow", or "Part 2". Instead, end the final scene with a haunting closing realization followed immediately by a crisp 4-8 word viewer confession/mirror line (e.g. "Be honest—who came to mind first?" or "Drop '100%' if silence became your loudest boundary.") structured to loop effortlessly back into Scene 1!
+6. VISUAL DESCRIPTIONS: Set each scene's 'visual_subject' to 1-3 concrete monochrome Noir keywords (e.g., 'man walking rain night', 'joker dark smile', 'thomas shelby stare', 'silhouette empty street', 'shadow window alone', 'broken mirror reflection') plus 2-3 clean 'search_keywords'.
+7. TITLE & PINNED COMMENT: Provide a complete <82-char Dark Truth title ending '#Shorts' (never cut mid-word, no [brackets]) and a raw emotional confession or Type-1-vs-Type-2 'pinned_comment' directly tied to this exact pain/truth so viewers can't resist replying.
 
-Return the result as valid JSON matching the ShortScript schema.
+Return valid JSON matching the ShortScript schema.
 """
 

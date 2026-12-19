@@ -207,17 +207,37 @@ def generate_polarizing_debate_comment(topic: str, language: str = "en") -> str:
         else:
             return "🌊 Deep Ocean Secret! Type 1 if you believe giant undiscovered creatures lurk in the ocean trenches, Type 2 if science already knows everything! Vote below! 👇🦈"
 
+    dark_truth_keywords = (
+        "dark mindset", "dark psychology", "stoic", "betrayal", "loyalty", "silence",
+        "fake friend", "fake people", "narcissist", "manipulat", "self-respect", "respect",
+        "lonely", "loneliness", "alone", "discipline", "trust", "overthink", "pain",
+        "heartbreak", "toxic", "ego", "self-worth", "worth", "regret", "revenge",
+        "boundaries", "detach", "emotional", "attachment", "broken", "ignore", "used",
+        "outgrow", "silent", "mindset", "truth", "cold",
+    )
+    if any(k in t_lower for k in dark_truth_keywords):
+        if is_hindi:
+            return "💔 सच बताओ—क्या आपने कभी किसी गलत इंसान के लिए अपनी शांति खोई है? 'हाँ' या 'ना' लिखकर बताएं! 👇"
+        variants = (
+            "💔 Be honest—did you stay too long because you loved their potential, or because you ignored the red flags? Drop 'ME' if silence taught you this. 👇",
+            "🖤 Silence isn't weakness—it's the moment you finally see who was only using you. Type '1' if you cut ties quietly, '2' if you confront them. 👇",
+            "⚡ Who was the first person that crossed your mind in the opening 3 seconds? Drop '100%' if this hit straight in the chest. 👇",
+            "🩸 Most people don't regret being loyal—they only regret who they gave that loyalty to. Agree or disagree? Tell your story below 👇",
+        )
+        idx = sum(ord(ch) for ch in (topic or "dark")) % len(variants)
+        return variants[idx]
+
     elif any(k in t_lower for k in ("psychology", "brain", "mind", "dimag", "human behavior", "subconscious")):
         if is_hindi:
             return "🧠 दिमाग का खेल! Type 1 अगर आपने यह साइकोलॉजिकल स्थिति कभी अपनी जिंदगी में महसूस की है, Type 2 अगर कभी नहीं! नीचे बताएं! 👇"
         else:
-            return "🧠 Mind Mystery! Type 1 if you have personally experienced this psychological phenomenon, Type 2 if never in your life! Comment below! 👇"
+            return "🧠 Be honest—have you caught yourself ignoring this exact pattern? Type '1' if YES, '2' if NEVER! 👇"
 
     else:
         if is_hindi:
             return "🔥 आपकी क्या राय है? Type 1 अगर आप इससे 100% सहमत हैं, Type 2 अगर आप असहमत हैं! नीचे कमेंट में अपनी राय बताएं! 👇"
         else:
-            return "🔥 What's your take? Type 1 if you 100% agree with this, Type 2 if you disagree! Drop your reasoning in the comments below! 👇"
+            return "🔥 Honest question—what would YOU actually do if you were in that exact spot? Drop '1' or '2' and tell me why below! 👇"
 
 
 def ensure_subject_outro_cta(
@@ -491,9 +511,9 @@ MANDATORY STRUCTURAL REQUIREMENTS:
    - 'search_keywords': 2-3 clean, simple English search words (e.g. ['black hole', 'space galaxy']).
 3. TOTAL SPOKEN WORDS across all scenes MUST be strictly between {min_words} and {max_words} words (hard ceiling {max_words} words). NEVER exceed {max_words} words as YouTube Shorts feed disqualifies any vertical video 60 seconds or above!
 4. Set the top-level 'narration' field to the combined text of all scene narrations.
-5. {"Under-30s Short Mandate: DO NOT write any spoken subscribe/follow CTA in the narration audio! End the story naturally with a high-impact climax." if target_duration < 30 else "High-converting climax cliffhanger CTA in the final scene (strictly 4-6 words, e.g. 'Follow and subscribe for more fascinating mysteries!' / 'ऐसे ही अद्भुत रहस्यों के लिए अभी फॉलो और सब्सक्राइब करें!')."}
-6. Seamless infinite loop: ending sentence flows back into opening hook.
-7. STRICT ANTI-REPETITION MANDATE: Do NOT use stock opening cliches ('Did you know', 'Imagine if'). Present a completely fresh, unique, factually grounded story angle."""
+5. {"Emotional Dark-Truth & Comment-Trigger Mandate: STRICTLY DO NOT write any 'subscribe', 'follow', or 'like' begging in the spoken narration! End Scene Last with a devastating gut-punch reflection + a crisp 4-8 word viewer confession/mirror trigger (e.g. 'Be honest—who came to mind first?' or 'Drop 100% if you learned this alone.')." if is_dark_mindset else ("Under-30s Short Mandate: DO NOT write any spoken subscribe/follow CTA in the narration audio! End the story naturally with a high-impact climax." if target_duration < 30 else "Emotional Engagement & Comment-Trigger Outro: End the final scene with a sharp reflection or question that makes viewers want to comment, followed smoothly by a concise 4-6 word CTA (e.g. 'Drop your answer—follow and subscribe!' / 'ऐसे ही अद्भुत रहस्यों के लिए अभी फॉलो और सब्सक्राइब करें!').")}
+6. Seamless infinite loop: the final line flows effortlessly right back into the opening Scene 1 hook.
+7. STRICT ANTI-REPETITION MANDATE: Do NOT use stock opening cliches ('Did you know', 'Imagine if', 'Here are 3 things'). {"Hit immediately with second-person 'you' emotional truth and raw human vulnerability—so personal it hits straight in the chest." if is_dark_mindset else "Present a completely fresh, gripping, human-stakes story angle."}"""
 
         for model_name in CANDIDATE_MODELS:
             try:
@@ -919,40 +939,90 @@ Provide title, description, tags, and each scene with spoken narration and visua
                 )
             title = f"{hi_subj} का चौंकाने वाला सच! #Shorts"
         else:
-            hook = f"Nobody talks about the hidden truth behind {clean_topic}!"
+            dark_en_kw = (
+                "dark mindset", "dark psychology", "stoic", "betrayal", "loyalty", "silence",
+                "fake", "respect", "lonely", "alone", "discipline", "trust", "overthink",
+                "pain", "heartbreak", "toxic", "ego", "worth", "regret", "revenge",
+                "boundaries", "detach", "emotional", "broken", "ignore", "mindset",
+            )
+            is_dark_en_fb = any(k in f"{topic} {clean_topic}".lower() for k in dark_en_kw)
+            if is_dark_en_fb:
+                hook = f"Nobody warns you about the painful truth behind {clean_topic} until it breaks you."
+                noir_lines = [
+                    hook,
+                    "You keep giving your loyalty, your sleep, and your softness to people who only loved how useful you were.",
+                    "Notice who goes silent the moment you stop fixing their mess.",
+                    "The coldest shift happens the night you stop begging for closure and accept what their silence already proved.",
+                    "Be honest—how long did you stay silent just to keep peace for someone else?",
+                ]
+                noir_visuals = [
+                    ("man walking rain night", "Lone figure walking through dark rain-soaked city street at night"),
+                    ("silent stare dark eyes", "Close-up moody monochrome portrait staring quietly into shadow"),
+                    ("joker dark smile", "Dramatic noir close-up of a bitter knowing smirk in low key light"),
+                    ("shadow mirror alone", "Monochrome silhouette standing alone in front of a cracked mirror"),
+                    ("empty street fog night", "Moody black and white lonely street dissolving into thick night mist"),
+                ]
+                scenes = [
+                    ShortScene(
+                        scene_number=idx_s + 1,
+                        narration=line,
+                        visual_subject=noir_visuals[idx_s][0],
+                        visual_description=noir_visuals[idx_s][1],
+                        search_keywords=[noir_visuals[idx_s][0], "dark noir cinema"],
+                    )
+                    for idx_s, line in enumerate(noir_lines)
+                ]
+                title = f"The Cold Truth About {clean_topic} #Shorts"
+                narration = " ".join(s.narration for s in scenes)
+                safe_tag_words = "".join(re.findall(r"[a-zA-Z0-9]+", clean_topic))[:24]
+                extra_tags = [f"#{safe_tag_words}"] if safe_tag_words and len(safe_tag_words) >= 3 else []
+                return ShortScript(
+                    title=title,
+                    topic=topic,
+                    hook=hook,
+                    scenes=scenes,
+                    narration=narration,
+                    call_to_action="Drop '100%' if silence became your loudest boundary.",
+                    visual_keywords=[s.visual_subject for s in scenes],
+                    tags=["#Shorts", "#DarkPsychology", "#DarkMindset", "#ColdTruth"] + extra_tags,
+                    pinned_comment=generate_polarizing_debate_comment(topic, "en"),
+                    estimated_duration_sec=min(max(target_duration, 28), 36),
+                )
+
+            hook = f"Stop scrolling—what you were told about {clean_topic} is only half the painful truth."
             scenes = [
                 ShortScene(
                     scene_number=1,
-                    narration=f"Nobody talks about the hidden truth behind {clean_topic}!",
+                    narration=hook,
                     visual_subject=search_term,
-                    visual_description=f"Dramatic reveal shot related to {clean_topic}",
+                    visual_description=f"Dramatic close-up pattern-interrupt shot related to {clean_topic}",
                     search_keywords=[search_term, ascii_words[0] if ascii_words else en_subject],
                 ),
                 ShortScene(
                     scene_number=2,
-                    narration=f"Most people think they understand {clean_topic}, but what was recently uncovered completely changes everything we thought we knew.",
+                    narration=f"Everyone notices the surface of {clean_topic}, while ignoring the uncomfortable truth hidden underneath it.",
                     visual_subject=f"{search_term} closeup",
-                    visual_description=f"Detailed close-up view related to {clean_topic}",
+                    visual_description=f"High-tension close-up revealing hidden layers of {clean_topic}",
                     search_keywords=[f"{ascii_words[0] if ascii_words else en_subject} detail",
                                      ascii_words[1] if len(ascii_words) > 1 else search_term],
                 ),
                 ShortScene(
                     scene_number=3,
-                    narration=f"Hidden deep within {clean_topic} lies a secret that even experts are afraid to talk about publicly.",
-                    visual_subject=f"{search_term} mystery",
-                    visual_description=f"Mysterious and dramatic perspective of {clean_topic}",
-                    search_keywords=[f"{search_term} secret",
+                    narration=f"And here is the darkest twist about {clean_topic}: once you finally see it, you can never unsee how deeply it shapes everything.",
+                    visual_subject=f"{search_term} shadow",
+                    visual_description=f"Cinematic dark-contrast perspective exposing the hidden truth of {clean_topic}",
+                    search_keywords=[f"{search_term} dark truth",
                                      ascii_words[-1] if ascii_words else en_subject],
                 ),
                 ShortScene(
                     scene_number=4,
-                    narration=f"What do you think about this? Drop your thoughts below and subscribe right now because part 2 reveals the most shocking detail!",
+                    narration=f"Be honest—did you expect that twist about {clean_topic}? Type YES or NO in the comments right now!",
                     visual_subject=f"{search_term} dramatic",
-                    visual_description=f"Epic dramatic perspective of {clean_topic} for the finale",
+                    visual_description=f"Intense finale frame inviting viewer debate on {clean_topic}",
                     search_keywords=[search_term, f"{search_term} dramatic"],
                 ),
             ]
-            title = f"The Hidden Truth About {clean_topic}! #Shorts"
+            title = f"The Unspoken Truth Behind {clean_topic} #Shorts"
 
         narration = " ".join(s.narration for s in scenes)
         safe_tag_words = "".join(re.findall(r"[a-zA-Z0-9\u0900-\u097f]+", clean_topic))[:24]

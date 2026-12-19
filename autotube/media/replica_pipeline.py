@@ -312,11 +312,12 @@ class ShortReplicaPipeline:
 
                 client = genai.Client(api_key=api_key)
                 prompt = (
-                    f"Adapt this reference viral Short/Reel into a copyright-safe, original Dark Mindset / Stoic Truth monologue (~65-80 words, ~{target_duration}s).\n"
-                    f"Preserve the hook strength, emotional angle, and punchline rhythm without copying word-for-word.\n"
+                    f"Adapt this reference viral Short/Reel into a copyright-safe, original, deeply emotional Dark Truth / Stoic Mindset monologue (~62-78 words, ~{target_duration}s at 0.90x slow delivery).\n"
+                    f"Make it hit the viewer straight in the chest: open in the first 2 seconds with a raw second-person 'you' pain/truth hook that makes them stop scrolling, deliver an unforgettable emotional shift in the middle, and finish with a devastating closing reflection + 4-7 word viewer confession mirror (e.g. 'Be honest—who came to mind first?' or 'Drop 100% if you learned this alone.') that loops seamlessly back into the opening line.\n"
+                    "STRICTLY ZERO 'subscribe', 'follow', or 'like' begging. Keep the emotional angle and rhythm sharp without copying word-for-word.\n"
                     f"Reference title: {reference_title}\n"
                     f"Reference transcript: {reference_transcript[:1200]}\n\n"
-                    'Return JSON only: {"title": "punchy complete dark mindset title (50-85 chars, never cut mid-word) #Shorts", "narration": "clean spoken monologue"}'
+                    'Return JSON only: {"title": "piercing complete Dark Truth title (50-85 chars, never cut mid-word) #Shorts", "narration": "clean spoken monologue"}'
                 )
                 for m in CANDIDATE_MODELS:
                     try:
@@ -341,11 +342,12 @@ class ShortReplicaPipeline:
                 "narration": " ".join(base.split()[:85]),
             }
         return {
-            "title": "Silence Reveals Everything #Shorts",
+            "title": "You Outgrew People Who Needed You Weak #Shorts",
             "narration": (
-                "People respect boundaries more than explanations. "
-                "When you stop reacting to everyone trying to test your patience, "
-                "you realize how quiet real power actually is. "
-                "Watch closely, stay calm, and let distance speak louder than anger."
+                "Notice who goes quiet the exact second you stop fixing their mess. "
+                "For years you gave loyalty, late nights, and pieces of your peace to people who only loved how useful you were. "
+                "The hardest truth isn't that they walked away—it's realizing they never even noticed you were drowning. "
+                "Be honest—did you stay silent just to keep peace for someone else? "
+                "Stop shrinking yourself."
             ),
         }
