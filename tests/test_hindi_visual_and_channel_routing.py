@@ -827,6 +827,50 @@ def test_hindi_animal_topics_and_scripts_explicitly_name_species():
     fb_cheetah = gen._generate_fallback_short("चीते की लचीली रीढ़ की हड्डी का रहस्य", target_duration=45, language="hi")
     assert "चीता" in fb_cheetah.scenes[0].narration
     assert fb_cheetah.narration.count("सब्सक्राइब") == 1
+    assert len(fb_falcon.scenes) == 8
+    assert len(fb_cheetah.scenes) == 8
+
+
+def test_hindi_fallback_and_remotion_preserve_classic_fast_pacing_and_defaults():
+    """Hindi fallback generates 8 dynamic cuts, Remotion splits sparse vertical scripts, and AutoPilot defaults Hindi/FB to 1.0x flat."""
+    from autotube.scripting.generator import ScriptGenerator
+    from autotube.video.remotion_bridge import RemotionBridge
+    from autotube.scheduler.autopilot import _default_slot_voice_tuning, _resolve_slot_voice_tuning
+
+    gen = ScriptGenerator.__new__(ScriptGenerator)
+    gen.client = None
+    for topic in (
+        "ब्लैक होल के इवेंट होराइजन का चौंकाने वाला सच",
+        "क्वांटम उलझाव और समय का रहस्य",
+        "प्रशांत महासागर की सबसे गहरी खाई का सच",
+    ):
+        fb = gen._generate_fallback_short(topic, target_duration=45, language="hi")
+        assert len(fb.scenes) == 8, f"Expected 8 Hindi fallback scenes for {topic}, got {len(fb.scenes)}"
+
+    # Sparse 4-scene vertical script with longer multi-clause sentences splits cleanly into 6-8 cuts
+    sparse_scenes = [
+        {"scene_number": 1, "narration": "अंतरिक्ष के ब्लैक होल का यह रहस्य वैज्ञानिकों को हैरान करता है, और इसके किनारे समय बहुत धीमा हो जाता है।"},
+        {"scene_number": 2, "narration": "जेम्स वेब दूरबीन ने अरबों प्रकाश वर्ष दूर नई आकाशगंगाएं खोजी हैं, लेकिन उनके निर्माण का तरीका आज भी पहेली है।"},
+        {"scene_number": 3, "narration": "इवेंट होराइजन के पास गुरुत्वाकर्षण इतना अधिक होता है कि प्रकाश भी मुड़ जाता है।"},
+        {"scene_number": 4, "narration": "यह खोज दिखाती है कि ब्रह्मांड में अनगिनत रहस्य छिपे हैं, इसलिए हर नई तस्वीर हमारी समझ बदल देती है।"},
+    ]
+    expanded = RemotionBridge._ensure_dynamic_vertical_scenes(sparse_scenes, "", "ब्लैक होल का रहस्य", is_vertical=True)
+    assert 6 <= len(expanded) <= 8
+    assert [sc["scene_number"] for sc in expanded] == list(range(1, len(expanded) + 1))
+
+    # Short unit-test mock stays untouched (1 scene)
+    short_mock = [{"scene_number": 1, "narration": "Short test."}]
+    assert RemotionBridge._ensure_dynamic_vertical_scenes(short_mock, "", "Mock", is_vertical=True) == short_mock
+
+    # Autopilot tuning defaults: Hindi & Facebook -> ("off", 1.0), English -> ("cinematic", 0.90)
+    assert _default_slot_voice_tuning("Hindi", "hindi") == ("off", 1.0)
+    assert _default_slot_voice_tuning("hi", "facebook") == ("off", 1.0)
+    assert _default_slot_voice_tuning("English", "english") == ("cinematic", 0.90)
+    _, hi_dyn, hi_spd, _ = _resolve_slot_voice_tuning({"voice": "Charon"}, "Hindi", "hindi")
+    assert hi_dyn == "off" and hi_spd == 1.0
+    _, en_dyn, en_spd, _ = _resolve_slot_voice_tuning({"voice": "joker_clone"}, "English", "english")
+    assert en_dyn == "cinematic" and en_spd == 0.90
+
 
 
 

@@ -226,7 +226,7 @@ class GeminiTTSEngine:
         audio_bytes = None
         last_error = None
 
-        # Multi-model cascade: 3.8 supports speech_metadata style; 3.1-flash-tts-preview & 2.5 handle higher daily limits cleanly
+        # Multi-model cascade: classic gemini-3.8-flash-tts first, then 3.1/lite/2.5 on 429
         candidate_models = [
             "gemini-3.8-flash-tts",
             "gemini-3.1-flash-tts-preview",
@@ -321,14 +321,14 @@ class GeminiTTSEngine:
                     last_error = sdk_err
                     print_warning(f"   ⚠️ Gemini TTS SDK attempt failed for '{model}': {sdk_err}")
 
-        # Graceful fallback: Prefer realistic OpenMontage ElevenLabs (multilingual EN/HI) before Edge-TTS
+        # Graceful fallback: Use realistic OpenMontage ElevenLabs for English; keep native Indian Hindi Edge-TTS for Hindi
         if not audio_bytes:
             if not allow_edge_fallback:
                 raise RuntimeError(f"Gemini Flash TTS unavailable ({last_error or 'empty response'})")
             from autotube.voice.tts_engine import TTSEngine
             is_hindi = any("ऀ" <= c <= "ॿ" for c in text)
             is_female = resolved_voice.lower() in ("aoede", "kore", "achernar", "sadachbia", "leda", "zephyr")
-            if bool((os.getenv("ELEVENLABS_API_KEY") or "").strip()):
+            if (not is_hindi) and bool((os.getenv("ELEVENLABS_API_KEY") or "").strip()):
                 el_fb = "el_matilda" if is_female else "el_brian"
                 try:
                     print_warning(

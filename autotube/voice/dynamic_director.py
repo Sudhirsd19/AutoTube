@@ -1031,7 +1031,8 @@ def synthesize_dynamic_narration(
             attempt_out = _synthesize_all_beats(
                 g_fn, beat_voice=clean_voice, pass_style=True, pass_edge_rate_pitch=False
             )
-            if attempt_out is None and bool((os.getenv("ELEVENLABS_API_KEY") or "").strip()):
+            is_hindi_plan = any("\u0900" <= c <= "\u097f" for c in (plan.clean_text or text))
+            if attempt_out is None and (not is_hindi_plan) and bool((os.getenv("ELEVENLABS_API_KEY") or "").strip()):
                 is_fem = v_low in ("aoede", "kore", "achernar", "sadachbia", "leda", "zephyr")
                 el_fb = "el_matilda" if is_fem else "el_brian"
                 print_warning(f"   🔄 Gemini quota/rate limited; switching ALL beats cleanly to OpenMontage ElevenLabs ({el_fb}) for realistic single-speaker delivery.")

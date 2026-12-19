@@ -616,6 +616,97 @@ class RemotionBridge:
 
         return output_path
 
+    @staticmethod
+    def _ensure_dynamic_vertical_scenes(
+        scenes: List[Dict[str, Any]],
+        active_script: str,
+        title: str,
+        is_vertical: bool,
+    ) -> List[Dict[str, Any]]:
+        """Keep YouTube Shorts & Reels pacing dynamic (6-8+ visual cuts) even on sparse 3-4 scene inputs."""
+        if not is_vertical or not scenes or len(scenes) >= 6:
+            return scenes
+
+        working: List[Dict[str, Any]] = []
+        for idx, sc in enumerate(scenes):
+            base = dict(sc) if isinstance(sc, dict) else {"narration": str(sc)}
+            txt = str(base.get("narration") or base.get("text") or "").strip()
+            if not txt:
+                continue
+            # Split multi-sentence scene blocks on sentence boundaries (skip decimals like 3.5)
+            sents = [
+                p.strip()
+                for p in re.split(r"(?<=[।॥!\?]|(?<!\d)\.(?!\d))\s+", txt)
+                if len(p.strip()) > 8
+            ]
+            if len(sents) > 1:
+                for p_idx, part in enumerate(sents):
+                    entry = dict(base) if p_idx == 0 else {"narration": part}
+                    entry["narration"] = part
+                    working.append(entry)
+            else:
+                base["narration"] = txt
+                working.append(base)
+
+        def _split_long_clause(text: str) -> Optional[tuple[str, str]]:
+            words = text.split()
+            if len(words) < 12:
+                return None
+            # Prefer a natural punctuation pause or conjunction near the middle third
+            mid_char = len(text) // 2
+            clause_matches = list(
+                re.finditer(
+                    r"(?:[,;—–:]\s+|\s+(?:और|लेकिन|क्योंकि|जहाँ|जबकि|ताकि|इसलिए|मगर|परंतु|and|but|because|while|where|so)\s+)",
+                    text,
+                    flags=re.IGNORECASE,
+                )
+            )
+            best_pair: Optional[tuple[str, str]] = None
+            best_dist = 10**9
+            for m in clause_matches:
+                # Keep delimiter end on left or before conjunction word
+                split_pos = m.end() if m.group(0).lstrip()[0] in ",;—–:" else m.start()
+                left = text[:split_pos].strip().rstrip(",;—–:").strip()
+                right = text[split_pos:].strip().lstrip(",;—–:").strip()
+                if len(left.split()) >= 5 and len(right.split()) >= 5:
+                    dist = abs(split_pos - mid_char)
+                    if dist < best_dist:
+                        best_dist = dist
+                        best_pair = (left, right)
+            if best_pair:
+                return best_pair
+            mid_w = len(words) // 2
+            if mid_w >= 5 and (len(words) - mid_w) >= 5:
+                return " ".join(words[:mid_w]), " ".join(words[mid_w:])
+            return None
+
+        while len(working) < 6:
+            # Find the longest splittable scene
+            best_idx = -1
+            best_words = 0
+            best_split: Optional[tuple[str, str]] = None
+            for i, sc in enumerate(working):
+                txt = str(sc.get("narration") or "").strip()
+                w_cnt = len(txt.split())
+                if w_cnt >= 12 and w_cnt > best_words:
+                    cand = _split_long_clause(txt)
+                    if cand:
+                        best_idx = i
+                        best_words = w_cnt
+                        best_split = cand
+            if best_idx < 0 or not best_split:
+                break
+            left_txt, right_txt = best_split
+            left_sc = dict(working[best_idx])
+            left_sc["narration"] = left_txt
+            right_sc = {"narration": right_txt}
+            working = working[:best_idx] + [left_sc, right_sc] + working[best_idx + 1:]
+
+        # Ensure freshly split Hindi slices don't inherit stale visual metadata and renumber cleanly
+        for i, sc in enumerate(working):
+            sc["scene_number"] = i + 1
+        return working[:8] if len(working) > 8 else working
+
     def render_reel(
         self,
         title: str,
@@ -713,6 +804,13 @@ class RemotionBridge:
                     {"scene_number": i + 1, "narration": sent}
                     for i, sent in enumerate(raw_sentences[:8])
                 ]
+
+        scenes = self._ensure_dynamic_vertical_scenes(
+            scenes=scenes or [],
+            active_script=active_script,
+            title=title,
+            is_vertical=is_vertical,
+        )
 
         # 2. Synthesize Voice with Cloned Joker / ElevenLabs / Gemini 3.1/3.8 TTS / VoiceStudio (+ Dynamic Delivery)
         local_voice_path = staging_dir / "narration.wav"

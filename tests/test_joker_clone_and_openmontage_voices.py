@@ -388,6 +388,31 @@ def test_gemini_429_prefers_elevenlabs_over_edge_tts(tmp_path, monkeypatch):
         assert res_dyn.audio_path == out_dyn
         assert len(called_voices) == 2 and set(called_voices) == {"el_brian"}
 
+    # Hindi text on Gemini 429 must NEVER fall back to ElevenLabs English narrator (el_brian);
+    # it must route directly to native Indian Hindi Edge-TTS (hi_deep_cinematic_male)
+    called_voices.clear()
+    with patch("autotube.voice.gemini_tts.requests.post", return_value=SimpleNamespace(status_code=429, text="limit per day", json=lambda: {})), \
+         patch("autotube.voice.tts_engine.TTSEngine.synthesize", autospec=True, side_effect=_fake_tts):
+        g_hi = GeminiTTSEngine(default_voice="Charon")
+        out_hi = tmp_path / "gem_hi_to_edge.mp3"
+        res_hi = g_hi.synthesize("अंतरिक्ष में ब्लैक होल का रहस्य बहुत गहरा है।", out_hi, voice="Charon")
+        assert res_hi.audio_path == out_hi
+        assert called_voices == ["hi_deep_cinematic_male"]
+
+    called_voices.clear()
+    with patch("autotube.voice.gemini_tts.GeminiTTSEngine.synthesize", side_effect=RuntimeError("429 quota")), \
+         patch("autotube.voice.tts_engine.TTSEngine.synthesize", autospec=True, side_effect=_fake_tts):
+        out_dyn_hi = tmp_path / "dyn_gem_hi_to_edge.mp3"
+        res_dyn_hi = synthesize_dynamic_narration(
+            text="अंतरिक्ष के इस रहस्य को समझना बेहद रोचक है। [pause:0.3] वैज्ञानिक भी इससे हैरान हैं।",
+            output_audio_path=out_dyn_hi,
+            voice="Charon",
+            dynamics_mode="cinematic",
+            language="hi",
+        )
+        assert res_dyn_hi.audio_path == out_dyn_hi
+        assert all(v == "hi_deep_cinematic_male" for v in called_voices)
+
 
 def test_replica_ytdlp_opts_and_slots_ui_markers(tmp_path):
     """Replica downloader configures vertical 1080x1920 format & remote_components; Slots UI does not squish voice select."""

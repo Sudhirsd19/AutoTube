@@ -2475,11 +2475,13 @@
         const echoSelect = document.getElementById(`slot-echo-${slot.id}`);
         if (echoSelect) slot.voice_echo = parseInt(echoSelect.value, 10) || 0;
 
+        const isHindiSlot = String(slot.language || '').toLowerCase().startsWith('hi') || String(slot.channel || '').toLowerCase() === 'hindi';
+
         const dynSelect = document.getElementById(`slot-dynamics-${slot.id}`);
         if (dynSelect) slot.voice_dynamics = dynSelect.value;
 
         const speedSelect = document.getElementById(`slot-speed-${slot.id}`);
-        if (speedSelect) slot.voice_speed = parseFloat(speedSelect.value) || 0.90;
+        if (speedSelect) slot.voice_speed = parseFloat(speedSelect.value) || (isHindiSlot ? 1.00 : 0.90);
 
         const fmtSelect = document.getElementById(`slot-format-${slot.id}`);
         if (fmtSelect) slot.format = fmtSelect.value;
@@ -2628,6 +2630,10 @@
         const slotVoice = (slot.voice || defaultVoice).toLowerCase();
         const slotBgm = (slot.bgm || 'auto').toLowerCase();
         const slotChannel = (slot.channel || (isFbPost ? 'facebook' : (isHindi ? 'hindi' : 'english'))).toLowerCase();
+        const slotDynDefault = (isHindi || slotChannel === 'facebook') ? 'off' : 'cinematic';
+        const slotSpdDefault = (isHindi || slotChannel === 'facebook') ? 1.00 : 0.90;
+        const resolvedDyn = slot.voice_dynamics || slotDynDefault;
+        const resolvedSpd = parseFloat(slot.voice_speed) || slotSpdDefault;
 
         let todayResolvedNiche = slot.today_niche_name;
         if (isFbPost) {
@@ -2800,20 +2806,20 @@
                   <select id="slot-dynamics-${slot.id}" onchange="updateSlotField('${slot.id}', 'voice_dynamics', this.value); markSlotsUnsaved();"
                     title="🎙️ Script-Aware Voice Emotions (Calm / Whisper / Sigh / Intense)" 
                     class="w-full bg-slate-950 border border-slate-800 text-amber-300 text-[10px] px-1.5 py-0.5 rounded-md focus:outline-none focus:border-amber-500 cursor-pointer">
-                    <option value="cinematic" ${(slot.voice_dynamics || 'cinematic') === 'cinematic' ? 'selected' : ''}>🎭 Auto</option>
-                    <option value="dramatic" ${slot.voice_dynamics === 'dramatic' ? 'selected' : ''}>⚡ Drama</option>
-                    <option value="off" ${slot.voice_dynamics === 'off' ? 'selected' : ''}>🎙️ Flat</option>
+                    <option value="cinematic" ${resolvedDyn === 'cinematic' ? 'selected' : ''}>🎭 Auto</option>
+                    <option value="dramatic" ${resolvedDyn === 'dramatic' ? 'selected' : ''}>⚡ Drama</option>
+                    <option value="off" ${resolvedDyn === 'off' ? 'selected' : ''}>🎙️ Flat</option>
                   </select>
                   <select id="slot-speed-${slot.id}" onchange="updateSlotField('${slot.id}', 'voice_speed', parseFloat(this.value)); markSlotsUnsaved();"
-                    title="⏱️ Voice Delivery Speed (Default 0.90x)"
+                    title="⏱️ Voice Delivery Speed (Default 1.00x HI / 0.90x EN)"
                     class="w-full bg-slate-950 border border-slate-800 text-cyan-300 text-[10px] px-1 py-0.5 rounded-md focus:outline-none focus:border-cyan-500 cursor-pointer">
-                    <option value="0.80" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 0.80) < 0.02 ? 'selected' : ''}>🐢 0.80x</option>
-                    <option value="0.85" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 0.85) < 0.02 ? 'selected' : ''}>0.85x</option>
-                    <option value="0.90" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 0.90) < 0.02 ? 'selected' : ''}>🎯 0.90x</option>
-                    <option value="0.95" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 0.95) < 0.02 ? 'selected' : ''}>0.95x</option>
-                    <option value="1.00" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 1.00) < 0.02 ? 'selected' : ''}>1.00x</option>
-                    <option value="1.05" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 1.05) < 0.02 ? 'selected' : ''}>1.05x</option>
-                    <option value="1.10" ${Math.abs((parseFloat(slot.voice_speed) || 0.90) - 1.10) < 0.02 ? 'selected' : ''}>1.10x</option>
+                    <option value="0.80" ${Math.abs(resolvedSpd - 0.80) < 0.02 ? 'selected' : ''}>🐢 0.80x</option>
+                    <option value="0.85" ${Math.abs(resolvedSpd - 0.85) < 0.02 ? 'selected' : ''}>0.85x</option>
+                    <option value="0.90" ${Math.abs(resolvedSpd - 0.90) < 0.02 ? 'selected' : ''}>🎯 0.90x</option>
+                    <option value="0.95" ${Math.abs(resolvedSpd - 0.95) < 0.02 ? 'selected' : ''}>0.95x</option>
+                    <option value="1.00" ${Math.abs(resolvedSpd - 1.00) < 0.02 ? 'selected' : ''}>1.00x</option>
+                    <option value="1.05" ${Math.abs(resolvedSpd - 1.05) < 0.02 ? 'selected' : ''}>1.05x</option>
+                    <option value="1.10" ${Math.abs(resolvedSpd - 1.10) < 0.02 ? 'selected' : ''}>1.10x</option>
                   </select>
                 </div>
               `}
@@ -3041,6 +3047,12 @@
         if (vSelect) {
           vSelect.value = slot.voice;
         }
+        slot.voice_dynamics = isHindi ? 'off' : 'cinematic';
+        slot.voice_speed = isHindi ? 1.00 : 0.90;
+        const dynSelect = document.getElementById(`slot-dynamics-${id}`);
+        if (dynSelect) dynSelect.value = slot.voice_dynamics;
+        const spdSelect = document.getElementById(`slot-speed-${id}`);
+        if (spdSelect) spdSelect.value = slot.voice_speed.toFixed(2);
         markSlotsUnsaved();
       }
     }
@@ -3060,6 +3072,13 @@
           const vSelect = document.getElementById(`slot-voice-${id}`);
           if (vSelect) vSelect.value = slot.voice;
         }
+        const isClassicHiOrFb = isHindi || channelValue === 'facebook';
+        slot.voice_dynamics = isClassicHiOrFb ? 'off' : 'cinematic';
+        slot.voice_speed = isClassicHiOrFb ? 1.00 : 0.90;
+        const dynSelect = document.getElementById(`slot-dynamics-${id}`);
+        if (dynSelect) dynSelect.value = slot.voice_dynamics;
+        const spdSelect = document.getElementById(`slot-speed-${id}`);
+        if (spdSelect) spdSelect.value = slot.voice_speed.toFixed(2);
         markSlotsUnsaved();
       }
     }

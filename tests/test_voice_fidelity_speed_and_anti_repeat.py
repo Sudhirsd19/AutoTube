@@ -64,11 +64,17 @@ def test_default_voice_speed_is_090_across_config_api_tts_and_ui():
     html = (PROJECT_ROOT / "autotube" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
     assert 'id="slider-voice-speed" min="0.80" max="1.25" step="0.01" value="0.90"' in html
     assert 'id="slot-speed-${slot.id}"' in html
-    assert "slot.voice_speed = parseFloat(speedSelect.value) || 0.90;" in html
+    assert "slot.voice_speed = parseFloat(speedSelect.value) || (isHindiSlot ? 1.00 : 0.90);" in html
 
     slots_cfg = json.loads((PROJECT_ROOT / "config" / "slots_config.json").read_text(encoding="utf-8"))
     for s in slots_cfg.get("slots", []):
-        if s.get("format") != "fb_post":
+        if s.get("format") == "fb_post":
+            continue
+        is_hi = str(s.get("channel") or s.get("language") or "").lower().startswith("hi")
+        if is_hi:
+            assert s.get("voice_speed") == 1.0
+            assert s.get("voice_dynamics") == "off"
+        else:
             assert s.get("voice_speed") == 0.9
 
 

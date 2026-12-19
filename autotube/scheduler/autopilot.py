@@ -161,6 +161,33 @@ def get_viral_voice_for_slot(configured_voice: Optional[str], lang: str) -> str:
     return v
 
 
+def _default_slot_voice_tuning(lang_val: Any, channel_val: Any = None) -> tuple[str, float]:
+    """Return crisp classic defaults (off, 1.0x) for Hindi/FB vs Dark Mindset (cinematic, 0.90x) for English."""
+    lang_norm = str(lang_val or "").strip().lower()
+    chan_norm = str(channel_val or "").strip().lower()
+    if lang_norm.startswith("hi") or "hindi" in lang_norm or chan_norm in ("hindi", "facebook"):
+        return "off", 1.0
+    from autotube.voice.audio_effects import DEFAULT_VOICE_SPEED
+    return "cinematic", DEFAULT_VOICE_SPEED
+
+
+def _resolve_slot_voice_tuning(slot_cfg: Dict[str, Any], lang_val: Any, channel_val: Any = None) -> tuple[int, str, float, str]:
+    """Resolve (echo, dynamics, speed, edge_rate_str) honoring explicit config with channel/language defaults."""
+    from autotube.voice.audio_effects import (
+        normalize_echo_level,
+        normalize_voice_speed,
+        speed_to_edge_rate,
+    )
+    from autotube.voice.dynamic_director import normalize_dynamics_mode
+
+    def_dyn, def_spd = _default_slot_voice_tuning(lang_val, channel_val)
+    raw_dyn = slot_cfg.get("voice_dynamics")
+    dyn = normalize_dynamics_mode(raw_dyn if raw_dyn not in (None, "") else def_dyn)
+    echo = normalize_echo_level(slot_cfg.get("voice_echo", slot_cfg.get("echo", 0)))
+    spd = normalize_voice_speed(slot_cfg.get("voice_speed"), default=def_spd)
+    return echo, dyn, spd, speed_to_edge_rate(spd)
+
+
 # Master 12-Slot Daily Timetable: 10 Shorts (9:16 Vertical) + 2 Long Videos (16:9 Landscape Widescreen)
 # - 10 Shorts spaced cleanly across the 24h cycle (5 Hindi + 5 English)
 # - 2 Long Landscape Videos (1 Hindi at 08:00 PM IST Prime Time, 1 English at 06:30 PM EDT US Prime Time)
@@ -473,17 +500,9 @@ class AutoPilot:
 
                 canon_niche, niche_desc = self.trend_finder.resolve_niche(raw_slot_niche, language=item_lang, slot_id=curr_slot_id)
                 item_voice = self.voice or get_viral_voice_for_slot(slot_data.get("voice"), item_lang)
-                from autotube.voice.audio_effects import (
-                    DEFAULT_VOICE_SPEED,
-                    normalize_echo_level,
-                    normalize_voice_speed,
-                    speed_to_edge_rate,
+                item_echo, item_dynamics, item_speed, item_rate_str = _resolve_slot_voice_tuning(
+                    slot_data, item_lang, item_channel
                 )
-                from autotube.voice.dynamic_director import normalize_dynamics_mode
-                item_echo = normalize_echo_level(slot_data.get("voice_echo", slot_data.get("echo", 0)))
-                item_dynamics = normalize_dynamics_mode(slot_data.get("voice_dynamics", "cinematic"))
-                item_speed = normalize_voice_speed(slot_data.get("voice_speed"), default=DEFAULT_VOICE_SPEED)
-                item_rate_str = speed_to_edge_rate(item_speed)
 
                 slot_bgm = slot_data.get("bgm", "auto")
 
@@ -547,12 +566,10 @@ class AutoPilot:
                 item_voice = self.voice or get_viral_voice_for_slot(slot_data.get("voice"), item_lang)
                 item_tz = slot_data.get("tz", "us" if str(item_lang).lower() == "en" else "ist")
                 item_format = slot_data.get("format", "short")
-                from autotube.voice.audio_effects import normalize_echo_level
-                from autotube.voice.dynamic_director import normalize_dynamics_mode
-                item_echo = normalize_echo_level(slot_data.get("voice_echo", slot_data.get("echo", 0)))
-                item_dynamics = normalize_dynamics_mode(slot_data.get("voice_dynamics", "cinematic"))
-                from autotube.voice.audio_effects import DEFAULT_VOICE_SPEED, normalize_voice_speed
-                item_speed = normalize_voice_speed(slot_data.get("voice_speed"), default=DEFAULT_VOICE_SPEED)
+                item_chan_resolved = slot_data.get("channel") or ("hindi" if str(item_lang).lower().startswith("hi") else "english")
+                item_echo, item_dynamics, item_speed, _ = _resolve_slot_voice_tuning(
+                    slot_data, item_lang, item_chan_resolved
+                )
 
                 topics_info.append({
                     "id": slot_data.get("id", f"slot_{idx+1}"),
@@ -583,20 +600,12 @@ class AutoPilot:
             slot_label = item["label"]
             item_lang = item["lang"]
             item_voice = item["voice"]
-            from autotube.voice.audio_effects import (
-                DEFAULT_VOICE_SPEED,
-                normalize_echo_level,
-                normalize_voice_speed,
-                speed_to_edge_rate,
+            item_channel = item.get("channel") or ("hindi" if str(item_lang).lower().startswith("hi") else "english")
+            item_echo, item_dynamics, item_speed, item_rate_str = _resolve_slot_voice_tuning(
+                item, item_lang, item_channel
             )
-            from autotube.voice.dynamic_director import normalize_dynamics_mode
-            item_echo = normalize_echo_level(item.get("voice_echo", item.get("echo", 0)))
-            item_dynamics = normalize_dynamics_mode(item.get("voice_dynamics", "cinematic"))
-            item_speed = normalize_voice_speed(item.get("voice_speed"), default=DEFAULT_VOICE_SPEED)
-            item_rate_str = speed_to_edge_rate(item_speed)
             item_niche = item["niche"]
             item_bgm = item.get("bgm", "auto")
-            item_channel = item.get("channel") or ("hindi" if str(item_lang).lower().startswith("hi") else "english")
             item_tz_key = item.get("tz", "us" if str(item_lang).lower().startswith("en") else "ist")
 
             item_fmt = item.get("format", "short")
