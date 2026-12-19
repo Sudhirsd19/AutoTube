@@ -3215,13 +3215,17 @@ async def preview_voice(
                 output_audio_path=clone_target,
                 voice=voice_name,
                 language=lang_code,
-                allow_fallback=True,
+                allow_fallback=False,
             )
             if clone_target.exists() and clone_target.stat().st_size > 1500:
                 return _serve_audio(clone_target)
         except Exception as clone_err:
             clone_target.unlink(missing_ok=True)
             log_event(f"Cloned voice preview error for {v}: {clone_err}")
+            ref_fallback = Path(spec["ref_path"]) if spec.get("ref_path") else None
+            if ref_fallback and ref_fallback.exists() and ref_fallback.stat().st_size > 1000:
+                return _serve_audio(ref_fallback)
+            raise HTTPException(status_code=503, detail=f"Cloned voice preview unavailable: {clone_err}")
 
     # 2. Explicit ElevenLabs OpenMontage Voices (v3 / multilingual_v2, EN & HI) — bypass legacy stale Edge adam.mp3
     has_el_key = bool((os.getenv("ELEVENLABS_API_KEY") or "").strip())

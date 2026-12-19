@@ -116,7 +116,8 @@ def test_voice_clone_engine_en_hi_and_fallback(tmp_path, monkeypatch):
             raise RuntimeError("ZeroGPU quota exhausted")
 
     fake_fail_gc = SimpleNamespace(Client=_FailingClient, handle_file=lambda p: p)
-    with patch.dict(sys.modules, {"gradio_client": fake_fail_gc}):
+    with patch.dict(sys.modules, {"gradio_client": fake_fail_gc}), \
+         patch.object(VoiceCloneEngine, "_synthesize_cpu_pocket_tts", side_effect=RuntimeError("CPU clone unavailable")):
         engine = VoiceCloneEngine(default_voice="joker_clone")
         try:
             engine.synthesize("Test fail", tmp_path / "fail.mp3", allow_fallback=False)
@@ -466,4 +467,130 @@ def test_voicestudio_cosmochro_routes_to_clone_engine_when_daemon_offline(tmp_pa
         )
         assert res_vs.audio_path.exists()
         assert any("chatterbox" in s.lower() for s in cloned_spaces)
+
+
+def test_voice_clone_token_zerogpu_fails_over_to_anon_then_cpu_pocket_tts(tmp_path, monkeypatch):
+    """Exhausted HF_TOKEN ZeroGPU quota fails over to anonymous ZeroGPU, then unlimited CPU Pocket-TTS."""
+    import sys
+    from autotube.voice.voice_cloner import VoiceCloneEngine, clear_clone_cooldowns
+
+    clear_clone_cooldowns()
+    ref_wav = _make_wav(tmp_path / "joker_clone_ref.wav", seconds=0.5)
+    synth_wav = _make_wav(tmp_path / "anon_turbo_out.wav", seconds=0.6)
+    monkeypatch.setenv("HF_TOKEN", "hf_exhausted_token")
+    monkeypatch.setattr("autotube.voice.voice_cloner.CLONE_REFS_DIR", tmp_path)
+    monkeypatch.setattr("autotube.voice.voice_cloner.DEFAULT_JOKER_REF", ref_wav)
+
+    seen_tokens = []
+
+    class _TokenQuotaThenAnonClient:
+        def __init__(self, space_id, **kwargs):
+            tok = kwargs.get("token")
+            seen_tokens.append((space_id, tok))
+            if tok is not None:
+                raise RuntimeError(
+                    "You have exceeded your ZeroGPU runs limit. Subscribe to Hugging Face PRO"
+                )
+
+        def predict(self, **kwargs):
+            return str(synth_wav)
+
+    fake_gc = SimpleNamespace(Client=_TokenQuotaThenAnonClient, handle_file=lambda p: p)
+    with patch.dict(sys.modules, {"gradio_client": fake_gc}):
+        eng = VoiceCloneEngine(default_voice="joker_clone")
+        out_anon = tmp_path / "anon_ok.mp3"
+        res_anon = eng.synthesize("Silence is power.", out_anon, voice="joker_clone", language="en", allow_fallback=False)
+        assert res_anon.audio_path == out_anon and out_anon.exists()
+        assert any(t is None for _, t in seen_tokens)
+
+    # Now both token & anonymous ZeroGPU hit quota -> failover to unlimited CPU Pocket-TTS endpoint
+    gradio_calls = []
+
+    class _AllZeroGPUQuotaClient:
+        def __init__(self, space_id, **kwargs):
+            gradio_calls.append((space_id, kwargs.get("token")))
+            raise RuntimeError("You have exceeded your ZeroGPU runs limit.")
+
+    cpu_wav_bytes = _make_wav(tmp_path / "pocket_ref_src.wav", seconds=0.7).read_bytes()
+    posted = []
+
+    def _fake_requests_post(url, data=None, files=None, timeout=None):
+        posted.append((url, data))
+        return SimpleNamespace(status_code=200, content=cpu_wav_bytes, text="")
+
+    fake_fail_gc = SimpleNamespace(Client=_AllZeroGPUQuotaClient, handle_file=lambda p: p)
+    with patch.dict(sys.modules, {"gradio_client": fake_fail_gc}), \
+         patch("autotube.voice.voice_cloner.requests.post", side_effect=_fake_requests_post):
+        eng2 = VoiceCloneEngine(default_voice="joker_clone")
+        out_cpu = tmp_path / "cpu_ok.mp3"
+        res_cpu = eng2.synthesize(
+            "[sigh] Most people talk too much.",
+            out_cpu,
+            voice="joker_clone",
+            rate="-15%",
+            language="en",
+            allow_fallback=False,
+        )
+        assert res_cpu.audio_path == out_cpu and out_cpu.exists()
+        assert len(posted) == 1
+        assert "[sigh]" not in (posted[0][1]["input_text"] or "").lower()
+
+        # Second call reuses process cooldown -> skips ZeroGPU calls cleanly in 0ms
+        calls_before = len(gradio_calls)
+        out_cpu2 = tmp_path / "cpu_ok2.mp3"
+        eng2.synthesize("Second beat stays identical.", out_cpu2, voice="joker_clone", language="en", allow_fallback=False)
+        assert len(gradio_calls) == calls_before
+        assert out_cpu2.exists()
+    clear_clone_cooldowns()
+
+
+def test_dynamic_director_strict_no_brian_swap_when_clone_fails(tmp_path, monkeypatch):
+    """Strict render mode (allow_clone_fallback=False) raises cleanly instead of silently swapping in el_brian."""
+    from autotube.voice.dynamic_director import synthesize_dynamic_narration
+
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "sk_dummy_el")
+    ref_wav = _make_wav(tmp_path / "joker_clone_ref.wav", seconds=0.5)
+    monkeypatch.setattr("autotube.voice.voice_cloner.CLONE_REFS_DIR", tmp_path)
+    monkeypatch.setattr("autotube.voice.voice_cloner.DEFAULT_JOKER_REF", ref_wav)
+
+    el_calls = []
+    with patch("autotube.voice.voice_cloner.VoiceCloneEngine.synthesize", side_effect=RuntimeError("all clones down")), \
+         patch("autotube.voice.tts_engine.TTSEngine.synthesize", autospec=True, side_effect=lambda *a, **kw: el_calls.append(kw)):
+        try:
+            synthesize_dynamic_narration(
+                text="[high] Silence wins. [/high] [pause:0.3] [whisper] Always. [/whisper]",
+                output_audio_path=tmp_path / "strict_fail.mp3",
+                voice="joker_clone",
+                dynamics_mode="cinematic",
+                language="en",
+                allow_clone_fallback=False,
+            )
+            assert False, "Expected RuntimeError when allow_clone_fallback=False"
+        except RuntimeError as err:
+            assert "strict no-speaker-swap" in str(err)
+        assert el_calls == []
+
+
+def test_preview_route_never_caches_brian_on_clone_failure(tmp_path, monkeypatch):
+    """Voice preview endpoint for joker_clone never writes el_brian into openmontage_cache on failure."""
+    client = TestClient(app)
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "sk_dummy_el")
+
+    fake_proj = tmp_path / "proj"
+    ref_dir = fake_proj / "assets" / "voice_references"
+    ref_wav = _make_wav(ref_dir / "joker_clone_ref.wav", seconds=0.6)
+    monkeypatch.setattr("autotube.web.app.PROJECT_ROOT", fake_proj)
+    monkeypatch.setattr("autotube.voice.voice_cloner.CLONE_REFS_DIR", ref_dir)
+    monkeypatch.setattr("autotube.voice.voice_cloner.DEFAULT_JOKER_REF", ref_wav)
+
+    el_called = []
+    with patch("autotube.voice.voice_cloner.VoiceCloneEngine.synthesize", side_effect=RuntimeError("clone failed")), \
+         patch("autotube.voice.tts_engine.TTSEngine.synthesize", side_effect=lambda *a, **kw: el_called.append(kw)):
+        resp = client.get("/api/audio/preview/voice/joker_clone?lang=en&dynamics=off&eq=clean")
+        assert resp.status_code == 200
+        assert resp.content == ref_wav.read_bytes()
+        assert el_called == []
+        cache_file = fake_proj / "assets" / "previews" / "voices" / "openmontage_cache" / "joker_clone_en.mp3"
+        assert not cache_file.exists()
+
 

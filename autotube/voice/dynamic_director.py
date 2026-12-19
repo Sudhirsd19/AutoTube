@@ -707,9 +707,9 @@ def _single_pass_with_fallback(
     base_pitch: Optional[str],
     base_style: Optional[str],
     allow_unconstrained_duration: bool,
+    allow_fallback: Optional[bool] = None,
 ) -> TTSResult:
-    return _call_compatible(
-        synth_fn,
+    kwargs: Dict[str, Any] = dict(
         text=text,
         output_audio_path=output_audio_path,
         voice=voice,
@@ -719,6 +719,9 @@ def _single_pass_with_fallback(
         style=base_style,
         allow_unconstrained_duration=allow_unconstrained_duration,
     )
+    if allow_fallback is not None:
+        kwargs["allow_fallback"] = allow_fallback
+    return _call_compatible(synth_fn, **kwargs)
 
 
 def synthesize_dynamic_narration(
@@ -736,6 +739,7 @@ def synthesize_dynamic_narration(
     allow_unconstrained_duration: bool = False,
     synth_callable: Optional[Callable[..., TTSResult]] = None,
     voice_speed: Optional[float] = None,
+    allow_clone_fallback: bool = True,
 ) -> TTSResult:
     """Synthesize script with multi-mood voice prosody, acoustic shaping & dramatic silences.
 
@@ -784,6 +788,7 @@ def synthesize_dynamic_narration(
             base_pitch=base_pitch,
             base_style=base_style,
             allow_unconstrained_duration=allow_unconstrained_duration,
+            allow_fallback=allow_clone_fallback,
         )
 
     print_info(f"🎭 Dynamic Voice Director ({mode}): {plan.summary()}")
@@ -926,6 +931,7 @@ def synthesize_dynamic_narration(
                 res = _call_compatible(beat_synth_fn, **call_kwargs)
             except Exception as err:
                 print_warning(f"   ⚠️ Dynamic beat {idx+1} failed ({err})")
+                last_beat_error = err
                 return None
 
             res_audio = Path(getattr(res, "audio_path", raw_beat_audio) or raw_beat_audio)
@@ -953,6 +959,8 @@ def synthesize_dynamic_narration(
         return _synthesize_all_beats(
             edge_tts.synthesize, beat_voice=edge_voice, pass_style=False, pass_edge_rate_pitch=True
         )
+
+    last_beat_error: Optional[Exception] = None
 
     try:
         attempt_out = None
@@ -982,6 +990,11 @@ def synthesize_dynamic_narration(
                     pass_style=True,
                     pass_edge_rate_pitch=True,
                     pass_language=clone_lang,
+                )
+            if attempt_out is None and not allow_clone_fallback:
+                raise RuntimeError(
+                    f"Cloned voice '{clean_voice}' failed across all voice-cloning engines "
+                    f"(strict no-speaker-swap enabled): {last_beat_error}"
                 )
             if attempt_out is None and bool((os.getenv("ELEVENLABS_API_KEY") or "").strip()):
                 print_warning("   🔄 Voice clone beat failed; switching ALL beats cleanly to ElevenLabs 'el_brian' for single-speaker consistency.")
@@ -1144,6 +1157,8 @@ def synthesize_dynamic_narration(
             desc="Stitching dynamic voice beats & pauses",
         )
         if not ok or not _is_real_audio(output_audio_path):
+            if is_cloned and not allow_clone_fallback:
+                raise RuntimeError(f"Cloned voice '{clean_voice}' stitching produced empty audio.")
             return _single_pass_with_fallback(
                 synth_fn=active_synth,
                 text=plan.clean_text or text,
@@ -1154,6 +1169,7 @@ def synthesize_dynamic_narration(
                 base_pitch=base_pitch,
                 base_style=base_style,
                 allow_unconstrained_duration=allow_unconstrained_duration,
+                allow_fallback=allow_clone_fallback,
             )
 
         final_duration = float(get_media_duration(output_audio_path) or cursor)
@@ -1211,5 +1227,6 @@ def get_cached_dynamic_preview_path(
         voice=voice_name,
         dynamics_mode=mode,
         language="hi" if is_hi else "en",
+        allow_clone_fallback=False,
     )
     return out if out.exists() and out.stat().st_size > 500 else None

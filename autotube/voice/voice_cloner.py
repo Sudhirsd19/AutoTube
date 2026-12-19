@@ -10,6 +10,7 @@ is exhausted.
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import shutil
@@ -20,11 +21,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import imageio_ffmpeg
+import requests
 
 from autotube.config import PROJECT_ROOT
 from autotube.utils.console import print_info, print_success, print_warning
 from autotube.utils.ffmpeg_helper import get_media_duration, run_ffmpeg
 from autotube.voice.tts_engine import TimedWord, TTSResult, compute_scene_durations
+
+DEFAULT_CPU_CLONE_ENDPOINT = "https://hadadxyz-pocket-tts-hf-cpu-optimized.hf.space/v1/audio/speech/clone"
+_ZEROGPU_COOLDOWN_UNTIL: Dict[str, float] = {}
+_ZEROGPU_COOLDOWN_SECONDS = 900.0
 
 
 CLONE_REFS_DIR = PROJECT_ROOT / "assets" / "voice_references"
@@ -371,12 +377,138 @@ def _parse_rate_multiplier(rate: Optional[str]) -> float:
     return max(0.84, min(1.25, 1.0 + pct / 100.0))
 
 
+def clear_clone_cooldowns() -> None:
+    """Reset process-wide ZeroGPU quota cooldown timers."""
+    _ZEROGPU_COOLDOWN_UNTIL.clear()
+
+
+def _is_zerogpu_quota_error(exc: Exception) -> bool:
+    msg = str(exc or "").lower()
+    return any(
+        tok in msg
+        for tok in (
+            "zerogpu",
+            "runs limit",
+            "gpu quota",
+            "exceeded your",
+            "subscribe to hugging face pro",
+            "429",
+            "too many requests",
+        )
+    )
+
+
+def _prepare_wav_reference(ffmpeg_exe: str, ref_path: Path, temp_dir: Path) -> Path:
+    """Ensure a clean 24kHz mono PCM WAV reference clip for remote/CPU voice cloning."""
+    if ref_path.suffix.lower() == ".wav" and ref_path.exists() and ref_path.stat().st_size > 1000:
+        return ref_path
+    wav_out = temp_dir / f"{ref_path.stem}_24k.wav"
+    subprocess.run(
+        [
+            ffmpeg_exe,
+            "-y",
+            "-i",
+            str(ref_path),
+            "-ac",
+            "1",
+            "-ar",
+            "24000",
+            "-c:a",
+            "pcm_s16le",
+            str(wav_out),
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=True,
+    )
+    return wav_out if wav_out.exists() and wav_out.stat().st_size > 1000 else ref_path
+
+
 class VoiceCloneEngine:
-    """Zero-shot voice cloning synthesizer backed by HF Chatterbox / OmniVoice & local VoiceStudio."""
+    """Zero-shot voice cloning synthesizer backed by HF Chatterbox ZeroGPU (with token->anon
+    failover) and CPU Pocket-TTS cloning so cloned speakers stay consistent across runs."""
 
     def __init__(self, default_voice: str = "joker_clone"):
         self.default_voice = default_voice or "joker_clone"
         self.hf_token = (os.getenv("HF_TOKEN") or "").strip() or None
+        self._clients: Dict[Tuple[str, str], Any] = {}
+
+    def _get_client(self, client_cls: Any, space_id: str, token: Optional[str]) -> Any:
+        key = (space_id, "tok" if token else "anon")
+        cached = self._clients.get(key)
+        if cached is not None:
+            return cached
+        client = client_cls(space_id, token=token, verbose=False)
+        self._clients[key] = client
+        return client
+
+    def _drop_client(self, space_id: str, token: Optional[str]) -> None:
+        self._clients.pop((space_id, "tok" if token else "anon"), None)
+
+    @staticmethod
+    def _cooldown_key(client_cls: Any, token: Optional[str]) -> str:
+        tier = f"tok:{token}" if token else "anon"
+        return f"{id(client_cls)}:{tier}"
+
+    def _synthesize_cpu_pocket_tts(self, text: str, ref_wav: Path, dest_wav: Path) -> bool:
+        """Synthesize English zero-shot clone without ZeroGPU via local/CPU Pocket-TTS."""
+        spoken = re.sub(r"\[[^\]]+\]", "...", str(text or "")).strip()
+        spoken = re.sub(r"\s{2,}", " ", spoken)
+        if not spoken:
+            return False
+
+        # 1. Optional in-process pocket_tts if installed cleanly on this host
+        if importlib.util.find_spec("pocket_tts") is not None:
+            try:
+                import numpy as np  # type: ignore
+                import wave
+                from pocket_tts import TTSModel  # type: ignore
+
+                model = getattr(VoiceCloneEngine, "_local_pocket_model", None)
+                if model is None:
+                    model = TTSModel.load_model()
+                    VoiceCloneEngine._local_pocket_model = model
+                voice_state = model.get_state_for_audio_prompt(str(ref_wav))
+                audio_t = model.generate_audio(voice_state, spoken)
+                pcm = (np.clip(audio_t.detach().cpu().numpy(), -1.0, 1.0) * 32767.0).astype(np.int16)
+                dest_wav.parent.mkdir(parents=True, exist_ok=True)
+                with wave.open(str(dest_wav), "wb") as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(int(getattr(model, "sample_rate", 24000)))
+                    wf.writeframes(pcm.tobytes())
+                if dest_wav.exists() and dest_wav.stat().st_size > 1500:
+                    return True
+            except Exception as local_err:
+                print_warning(f"Local pocket_tts skipped: {local_err}")
+
+        # 2. Dedicated CPU-Basic HF Space (/v1/audio/speech/clone) — zero ZeroGPU quota
+        endpoint = (os.getenv("AUTOTUBE_CPU_CLONE_URL") or DEFAULT_CPU_CLONE_ENDPOINT).strip()
+        if not endpoint:
+            return False
+        for attempt in range(2):
+            try:
+                with open(ref_wav, "rb") as vf:
+                    resp = requests.post(
+                        endpoint,
+                        data={
+                            "input_text": spoken[:950],
+                            "response_format": "wav",
+                            "temperature": "0.68",
+                            "lsd_decode_steps": "2",
+                        },
+                        files={"voice_file": (ref_wav.name, vf, "audio/wav")},
+                        timeout=45,
+                    )
+                if resp.status_code == 200 and len(resp.content) > 1500 and resp.content[:4] == b"RIFF":
+                    dest_wav.parent.mkdir(parents=True, exist_ok=True)
+                    dest_wav.write_bytes(resp.content)
+                    return True
+                raise RuntimeError(f"CPU clone HTTP {resp.status_code}: {resp.text[:160]}")
+            except Exception as cpu_err:
+                if attempt == 1:
+                    raise RuntimeError(f"CPU Pocket-TTS cloning failed: {cpu_err}") from cpu_err
+        return False
 
     def synthesize(
         self,
@@ -462,10 +594,35 @@ class VoiceCloneEngine:
         try:
             from gradio_client import Client, handle_file
 
-            client_en_turbo = None
-            client_en_expressive = None
-            client_multi = None
             use_expressive_en = exaggeration >= 0.60
+            # Auth tiers: HF_TOKEN first, automatic anonymous (token=None) failover if token ZeroGPU quota hits
+            auth_tiers: List[Optional[str]] = [self.hf_token, None] if self.hf_token else [None]
+            cpu_ref_wav: Optional[Path] = None
+
+            def _try_gradio_tier(space_id: str, predict_fn_builder) -> Tuple[bool, Optional[Exception]]:
+                nonlocal auth_tiers
+                last_tier_err: Optional[Exception] = None
+                now = time.time()
+                for tok in auth_tiers:
+                    cd_key = self._cooldown_key(Client, tok)
+                    if _ZEROGPU_COOLDOWN_UNTIL.get(cd_key, 0.0) > now:
+                        last_tier_err = RuntimeError("ZeroGPU tier in temporary quota cooldown")
+                        continue
+                    try:
+                        cli = self._get_client(Client, space_id, tok)
+                        res = predict_fn_builder(cli)
+                        if _download_or_copy_result(res, raw_dl):
+                            return True, None
+                    except Exception as e:
+                        last_tier_err = e
+                        self._drop_client(space_id, tok)
+                        if _is_zerogpu_quota_error(e):
+                            _ZEROGPU_COOLDOWN_UNTIL[cd_key] = time.time() + _ZEROGPU_COOLDOWN_SECONDS
+                            if tok is not None:
+                                print_warning("HF_TOKEN ZeroGPU quota reached; failing over to anonymous ZeroGPU/CPU clone...")
+                            continue
+                        break
+                return False, last_tier_err
 
             for idx, chunk_text in enumerate(chunks):
                 turbo_chunk = turbo_chunks[idx] if idx < len(turbo_chunks) else chunk_text
@@ -475,10 +632,9 @@ class VoiceCloneEngine:
                 last_err: Optional[Exception] = None
 
                 if is_hindi:
-                    try:
-                        if client_multi is None:
-                            client_multi = Client("ResembleAI/Chatterbox-Multilingual-TTS", token=self.hf_token, verbose=False)
-                        res = client_multi.predict(
+                    ok, last_err = _try_gradio_tier(
+                        "ResembleAI/Chatterbox-Multilingual-TTS",
+                        lambda cli: cli.predict(
                             text_input=chunk_text,
                             language_id="hi",
                             audio_prompt_path_input=handle_file(str(ref_path)),
@@ -487,21 +643,18 @@ class VoiceCloneEngine:
                             seed_num_input=42 + idx,
                             cfgw_input=float(spec.get("cfg_weight", 0.50)),
                             api_name="/generate_tts_audio",
-                        )
-                        ok = _download_or_copy_result(res, raw_dl)
-                    except Exception as e:
-                        last_err = e
+                        ),
+                    )
                 else:
-                    # Try primary English cloner (Expressive Chatterbox for dramatic intensity, Turbo for sighs/whispers/calm)
+                    # 1. Try HF Chatterbox ZeroGPU (Turbo + Expressive, with automatic token -> anon failover)
                     order = (
                         ("expressive", "turbo") if (use_expressive_en and not is_sigh_mood) else ("turbo", "expressive")
                     )
                     for mode in order:
-                        try:
-                            if mode == "turbo":
-                                if client_en_turbo is None:
-                                    client_en_turbo = Client("ResembleAI/chatterbox-turbo-demo", token=self.hf_token, verbose=False)
-                                res = client_en_turbo.predict(
+                        if mode == "turbo":
+                            ok, err = _try_gradio_tier(
+                                "ResembleAI/chatterbox-turbo-demo",
+                                lambda cli: cli.predict(
                                     text=turbo_chunk,
                                     audio_prompt_path=handle_file(str(ref_path)),
                                     temperature=float(spec.get("temperature", 0.72)),
@@ -512,11 +665,12 @@ class VoiceCloneEngine:
                                     repetition_penalty=1.2,
                                     norm_loudness=True,
                                     api_name="/generate",
-                                )
-                            else:
-                                if client_en_expressive is None:
-                                    client_en_expressive = Client("ResembleAI/Chatterbox", token=self.hf_token, verbose=False)
-                                res = client_en_expressive.predict(
+                                ),
+                            )
+                        else:
+                            ok, err = _try_gradio_tier(
+                                "ResembleAI/Chatterbox",
+                                lambda cli: cli.predict(
                                     text_input=chunk_text,
                                     audio_prompt_path_input=handle_file(str(ref_path)),
                                     exaggeration_input=exaggeration,
@@ -525,12 +679,22 @@ class VoiceCloneEngine:
                                     cfgw_input=float(spec.get("cfg_weight", 0.50)),
                                     vad_trim_input=False,
                                     api_name="/generate_tts_audio",
-                                )
-                            ok = _download_or_copy_result(res, raw_dl)
-                            if ok:
-                                break
-                        except Exception as e:
-                            last_err = e
+                                ),
+                            )
+                        if err is not None:
+                            last_err = err
+                        if ok:
+                            break
+
+                    # 2. Unlimited CPU Voice Cloning (Pocket-TTS) whenever ZeroGPU tiers are exhausted
+                    if not ok:
+                        try:
+                            if cpu_ref_wav is None:
+                                cpu_ref_wav = _prepare_wav_reference(ffmpeg_exe, ref_path, temp_dir)
+                            print_info(f"⚡ Using CPU Pocket-TTS clone for '{spec['id']}' chunk {idx + 1}/{len(chunks)}...")
+                            ok = self._synthesize_cpu_pocket_tts(chunk_text, cpu_ref_wav, raw_dl)
+                        except Exception as cpu_err:
+                            last_err = cpu_err
 
                 if not ok:
                     raise RuntimeError(f"Cloned voice synthesis failed on chunk {idx + 1}: {last_err}")

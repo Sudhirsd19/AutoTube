@@ -765,6 +765,8 @@ class RemotionBridge:
                 accepts_speed = False
             if accepts_speed:
                 dyn_kwargs["voice_speed"] = resolved_voice_speed
+            if "allow_clone_fallback" in dyn_params:
+                dyn_kwargs["allow_clone_fallback"] = not (is_cloned or is_vs)
             tts_res = synthesize_dynamic_narration(**dyn_kwargs)
             if not accepts_speed and abs(resolved_voice_speed - 1.0) >= 0.015:
                 tts_res = scale_tts_result_speed(tts_res, resolved_voice_speed, apply_audio=True)
@@ -777,7 +779,7 @@ class RemotionBridge:
                 voice=voice,
                 scenes=scenes,
                 rate=resolved_rate_str,
-                allow_fallback=True,
+                allow_fallback=False,
             )
         elif is_vs:
             from autotube.voice.voicestudio_engine import VoiceStudioEngine
@@ -788,7 +790,7 @@ class RemotionBridge:
                 voice=voice,
                 speed=resolved_voice_speed,
                 scenes=scenes,
-                allow_fallback=True,
+                allow_fallback=False,
             )
         elif is_el or not is_gem:
             # Strict non-Gemini routing (ElevenLabs v2/v3, Edge-TTS hi_*/en_*, Akashvani, Madhur, etc.)

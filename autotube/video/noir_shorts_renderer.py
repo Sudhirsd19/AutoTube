@@ -569,7 +569,12 @@ class NoirShortsRenderer:
                 if v_low in ("voicestudio_cosmochro", "cosmochro_calm", "voicestudio_local")
                 else ("Algenib" if v_low in ("", "auto") else (voice or "Algenib"))
             )
-            res = synthesize_dynamic_narration(
+            is_strict_clone = is_cloned_voice_id(v_low) or v_low in (
+                "voicestudio_cosmochro",
+                "cosmochro_calm",
+                "voicestudio_local",
+            )
+            dyn_kwargs = dict(
                 text=raw_script,
                 output_audio_path=synth_path,
                 voice=target_v,
@@ -579,6 +584,13 @@ class NoirShortsRenderer:
                 scenes=scenes,
                 voice_speed=resolved_speed,
             )
+            try:
+                import inspect
+                if "allow_clone_fallback" in inspect.signature(synthesize_dynamic_narration).parameters:
+                    dyn_kwargs["allow_clone_fallback"] = not is_strict_clone
+            except Exception:
+                pass
+            res = synthesize_dynamic_narration(**dyn_kwargs)
             tts_words = [{"word": w.word, "start": w.start, "end": w.end} for w in (res.words or [])]
         elif v_low in ("voicestudio_cosmochro", "cosmochro_calm", "voicestudio_local") or v_low.startswith("voicestudio"):
             from autotube.voice.voicestudio_engine import VoiceStudioEngine
@@ -590,7 +602,7 @@ class NoirShortsRenderer:
                 instruct="[calm]",
                 speed=resolved_speed,
                 scenes=scenes,
-                allow_fallback=True,
+                allow_fallback=False,
             )
             tts_words = [{"word": w.word, "start": w.start, "end": w.end} for w in (res.words or [])]
         elif is_cloned_voice_id(v_low):
@@ -601,7 +613,7 @@ class NoirShortsRenderer:
                 voice=voice,
                 scenes=scenes,
                 rate=resolved_rate_str,
-                allow_fallback=True,
+                allow_fallback=False,
             )
             tts_words = [{"word": w.word, "start": w.start, "end": w.end} for w in (res.words or [])]
         elif is_explicit_elevenlabs_voice(v_low) and (os.getenv("ELEVENLABS_API_KEY") or "").strip():
