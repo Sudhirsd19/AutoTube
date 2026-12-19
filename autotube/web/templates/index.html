@@ -763,12 +763,16 @@
               <div class="flex items-center gap-2">
                 <span>Words: <b id="script-word-count" class="text-brand-cyan">0</b></span>
                 <span>Est. Duration: <b id="script-est-duration" class="text-emerald-400">0s</b></span>
+                <button type="button" id="btn-verify-script-qa" onclick="verifyCurrentStudioScript()" class="px-2.5 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold transition">
+                  🛡️ Verify Script
+                </button>
                 <button type="button" id="btn-auto-fit-shorts" onclick="autoFitScriptForShorts()" class="hidden px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase shadow transition animate-pulse">
                   ⚡ Auto-Fit 45s Short (&lt;60s)
                 </button>
               </div>
             </div>
             <textarea id="director-script-input" rows="6" oninput="updateScriptStats()" placeholder="Yaha apni kahani, script ya 1-line idea likho (jaise: 'Kailasa temple mystery' ya 'Bhagavad Gita mysterious prophecy') aur upar diye gaye '✨ Write Story' ya '⚡ Enhance Hook' par click karo..." class="w-full glass bg-slate-900/90 p-3.5 rounded-xl border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan font-sans leading-relaxed"></textarea>
+            <div id="director-script-qa-box" class="hidden px-3 py-2 rounded-lg border text-[11px] space-y-1"></div>
             
             <!-- 1-CLICK VIRAL HOOK & OUTRO BOOSTERS -->
             <div id="director-viral-boosters-bar" class="flex flex-wrap items-center gap-1.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800">
@@ -4400,6 +4404,9 @@
             bgmSelect.value = 'spiritual';
           }
 
+          if (data.quality_report) {
+            renderScriptQualityBox(data.quality_report);
+          }
           showToast('✅ AI ne complete engaging story ready kar di!');
         } else {
           showToast(data.detail || 'Could not generate story', true);
@@ -4480,6 +4487,9 @@
             if (pubPinned) pubPinned.value = data.pinned_comment;
           }
 
+          if (data.quality_report) {
+            renderScriptQualityBox(data.quality_report);
+          }
           showToast('✅ Script viral high-retention hook ke sath enhance ho gayi!');
         } else {
           showToast(data.detail || 'Could not enhance script', true);
@@ -4491,6 +4501,86 @@
       } finally {
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-bolt"></i> ⚡ Enhance Hook & Retention (AI)';
+      }
+    }
+
+    function renderScriptQualityBox(report) {
+      const box = document.getElementById('director-script-qa-box');
+      if (!box || !report) return;
+      box.classList.remove('hidden');
+      box.innerHTML = '';
+      const ok = !!report.passed;
+      box.className = ok
+        ? 'px-3 py-2 rounded-lg border border-emerald-500/40 bg-emerald-950/35 text-emerald-200 text-[11px] space-y-1'
+        : 'px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-950/40 text-amber-200 text-[11px] space-y-1';
+
+      const b = report.breakdown || {};
+      const header = document.createElement('div');
+      header.className = 'font-bold flex flex-wrap items-center justify-between gap-2';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = `${ok ? '✅' : '⚠️'} Script QA: ${report.score}/100 (${report.word_count || 0}w • ~${report.est_seconds_090x || 0}s @0.90x)`;
+      const splitSpan = document.createElement('span');
+      splitSpan.className = 'text-[10px] opacity-90 font-mono';
+      splitSpan.textContent = `Hook ${b.hook ?? '-'}/25 • Depth ${b.clarity ?? '-'}/25 • Retention ${b.retention ?? '-'}/25 • Ending ${b.ending ?? '-'}/25`;
+      header.appendChild(titleSpan);
+      header.appendChild(splitSpan);
+      box.appendChild(header);
+
+      const notes = [...(report.issues || []), ...(report.warnings || []), ...((report.fixes_applied || []).map(f => 'Auto-Fixed: ' + f))];
+      if (notes.length > 0) {
+        const sub = document.createElement('div');
+        sub.className = 'text-[10px] opacity-90';
+        sub.textContent = notes.slice(0, 3).join(' | ');
+        box.appendChild(sub);
+      }
+    }
+
+    async function verifyCurrentStudioScript() {
+      const scriptInput = document.getElementById('director-script-input');
+      const titleInput = document.getElementById('director-video-title');
+      const rawText = (scriptInput?.value || '').trim();
+      if (!rawText) return showToast('Pehle script enter kijiye verify karne ke liye!', true);
+
+      const btn = document.getElementById('btn-verify-script-qa');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Checking...'; }
+      try {
+        const durSelect = document.getElementById('director-target-duration');
+        const targetSec = durSelect ? parseInt(durSelect.value || '55') : 55;
+        const pubPinned = document.getElementById('director-pub-pinned');
+        const res = await fetch('/api/director/verify_script', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            script_text: rawText,
+            title: titleInput?.value?.trim() || '',
+            topic: titleInput?.value?.trim() || '',
+            language: studioLanguage || 'hi',
+            video_format: studioVideoFormat || 'short',
+            target_duration: targetSec,
+            style_mode: (studioLanguage === 'en' ? 'dark_mindset' : null),
+            pinned_comment: pubPinned?.value || '',
+            auto_fix: true,
+            use_ai: true
+          })
+        });
+        const data = await res.json();
+        if (data.success && data.quality_report) {
+          if (data.verified_script && data.verified_script !== rawText) {
+            scriptInput.value = data.verified_script;
+            updateScriptStats();
+          }
+          if (data.pinned_comment && pubPinned) {
+            pubPinned.value = data.pinned_comment;
+            const prev = document.getElementById('director-pinned-preview');
+            if (prev) prev.textContent = `"${data.pinned_comment}"`;
+          }
+          renderScriptQualityBox(data.quality_report);
+          showToast(data.quality_report.passed ? `✅ Script QA Passed: ${data.quality_report.score}/100` : `⚠️ Script QA: ${data.quality_report.score}/100 — suggestions shown below`);
+        }
+      } catch (err) {
+        showToast('Verify failed: ' + err.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🛡️ Verify Script'; }
       }
     }
 

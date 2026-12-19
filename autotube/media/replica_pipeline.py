@@ -326,9 +326,27 @@ class ShortReplicaPipeline:
                         )
                         data = json.loads((resp.text or "").strip())
                         if data.get("narration"):
+                            adapted_title = str(data.get("title") or "Cold Truth Hits Harder #Shorts")
+                            adapted_narr = str(data["narration"]).strip()
+                            try:
+                                from autotube.scripting.script_quality_gate import ScriptQualityGate
+                                adapted_narr, _, qa_rep = ScriptQualityGate().verify_studio_payload(
+                                    adapted_narr,
+                                    title=adapted_title,
+                                    topic=reference_title or adapted_title,
+                                    language="en",
+                                    is_short=True,
+                                    is_dark_mindset=True,
+                                    target_duration=target_duration,
+                                    auto_fix=True,
+                                    use_ai=False,
+                                )
+                                print_info(f"🛡️ [Replica ScriptQA] Score {qa_rep['score']}/100")
+                            except Exception:
+                                pass
                             return {
-                                "title": str(data.get("title") or "Cold Truth Hits Harder #Shorts"),
-                                "narration": str(data["narration"]).strip(),
+                                "title": adapted_title,
+                                "narration": adapted_narr,
                             }
                     except Exception:
                         continue

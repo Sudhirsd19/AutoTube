@@ -713,6 +713,13 @@ class AutoPilot:
                     language=item_lang,
                     niche_hint=item_niche,
                 )
+                qa_rep = getattr(self.script_gen, "last_quality_report", None)
+                if isinstance(qa_rep, dict):
+                    print_info(
+                        f"🛡️ [AutoPilot ScriptQA] Score {qa_rep.get('score')}/100 "
+                        f"({qa_rep.get('word_count')}w ≈ {qa_rep.get('est_seconds_090x')}s @0.90x) | "
+                        f"{qa_rep.get('verdict', '')}"
+                    )
 
                 # Step B: Resolve the narrator from the complete generated narration.
                 # Topic-only selection is intentionally avoided so the exact script determines

@@ -504,6 +504,20 @@ CRITICAL RULES:
         if not is_long and len(full_narration.split()) > 148:
             full_narration = self._condense_rule_based(full_narration, max_words=145)
 
+        from autotube.scripting.script_quality_gate import ScriptQualityGate
+        full_narration, pinned, qa_report = ScriptQualityGate().verify_studio_payload(
+            full_narration,
+            title=titles[0] if titles else t_clean,
+            topic=t_clean,
+            language=language,
+            is_short=(not is_long),
+            is_dark_mindset=(not is_hindi and not is_hinglish and is_dark_en and not is_long),
+            target_duration=(35 if (not is_hindi and not is_hinglish and is_dark_en and not is_long) else 55),
+            pinned_comment=pinned,
+            auto_fix=True,
+            use_ai=False,
+        )
+
         word_count = len(full_narration.split())
         est_seconds = round(word_count / 2.6, 1)
 
@@ -519,6 +533,7 @@ CRITICAL RULES:
             "word_count": word_count,
             "est_seconds": est_seconds,
             "is_long": is_long,
+            "quality_report": qa_report,
             "scenes": self._split_script_into_scenes(full_narration, 35 if is_long else 6),
         }
 
@@ -783,6 +798,20 @@ Output STRICT JSON with these keys:
                         print_info(f"Generated narration has {len(narration.split())} words. Auto-condensing for {target_duration}s limit ({max_w} words)...")
                         narration = self._condense_rule_based(narration, max_words=max_w)
 
+                    from autotube.scripting.script_quality_gate import ScriptQualityGate
+                    narration, verified_pinned, qa_report = ScriptQualityGate().verify_studio_payload(
+                        narration,
+                        title=(data.get("titles") or default_titles)[0],
+                        topic=topic or raw_input,
+                        language=language,
+                        is_short=(not is_long),
+                        is_dark_mindset=(is_dark_noir_en and not is_long),
+                        target_duration=target_duration,
+                        pinned_comment=data.get("pinned_comment", default_pinned),
+                        auto_fix=True,
+                        use_ai=False,
+                    )
+
                     word_count = len(narration.split())
                     est_seconds = round(word_count / 2.6, 1)
 
@@ -810,12 +839,13 @@ Output STRICT JSON with these keys:
                         "body": data.get("body", ""),
                         "cliffhanger": data.get("cliffhanger", ""),
                         "titles": clean_titles,
-                        "pinned_comment": data.get("pinned_comment", default_pinned),
+                        "pinned_comment": verified_pinned,
                         "tags": data.get("tags", fb_tags if is_fb else yt_tags),
                         "word_count": word_count,
                         "est_seconds": est_seconds,
                         "is_long": is_long,
                         "target_platform": target_platform,
+                        "quality_report": qa_report,
                         "scenes": self._split_script_into_scenes(narration, 35 if is_long else 15),
                     }
             except Exception as e:

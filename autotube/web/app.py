@@ -360,6 +360,29 @@ class ScriptCondenseRequest(BaseModel):
     language: Optional[str] = "hi"
 
 
+class ScriptVerifyRequest(BaseModel):
+
+    script_text: str
+
+    title: Optional[str] = ""
+
+    topic: Optional[str] = ""
+
+    language: Optional[str] = "hi"
+
+    video_format: Optional[str] = "short"
+
+    target_duration: Optional[int] = 55
+
+    style_mode: Optional[str] = None
+
+    pinned_comment: Optional[str] = ""
+
+    auto_fix: bool = True
+
+    use_ai: bool = False
+
+
 
 
 
@@ -3609,6 +3632,65 @@ async def enhance_script(req: ScriptEnhanceRequest):
     )
 
     return res
+
+
+@app.post("/api/director/verify_script")
+
+async def verify_script_endpoint(req: ScriptVerifyRequest):
+
+    """Verify script clarity, hook strength, 0.90x Shorts pacing, and engagement ending (optionally auto-healing issues)."""
+
+    from autotube.scripting.script_quality_gate import ScriptQualityGate
+
+    lang_low = (req.language or "hi").lower()
+
+    is_dark = (not lang_low.startswith("hi")) and (
+
+        str(req.style_mode or "").lower() in ("dark_mindset", "dark_psychology", "noir", "noir_bw")
+
+    )
+
+    repaired_narr, repaired_pinned, report = ScriptQualityGate().verify_studio_payload(
+
+        req.script_text,
+
+        title=req.title or "",
+
+        topic=req.topic or req.title or "",
+
+        language=req.language or "hi",
+
+        is_short=(req.video_format != "landscape_long"),
+
+        is_dark_mindset=is_dark,
+
+        target_duration=int(req.target_duration or 55),
+
+        pinned_comment=req.pinned_comment or "",
+
+        auto_fix=bool(req.auto_fix),
+
+        use_ai=bool(req.use_ai),
+
+    )
+
+    words = len(repaired_narr.split())
+
+    return {
+
+        "success": True,
+
+        "verified_script": repaired_narr,
+
+        "pinned_comment": repaired_pinned,
+
+        "word_count": words,
+
+        "est_seconds": round(words / 2.28, 1),
+
+        "quality_report": report,
+
+    }
 
 
 

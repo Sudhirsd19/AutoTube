@@ -608,7 +608,20 @@ MANDATORY STRUCTURAL REQUIREMENTS:
 
                 if script.scenes:
                     script.narration = " ".join(s.narration.strip() for s in script.scenes if s.narration.strip())
-                print_success(f"AI Script successfully generated with {model_name}!")
+                from autotube.scripting.script_quality_gate import ScriptQualityGate
+                script, qa_report = ScriptQualityGate().verify_and_heal_short_script(
+                    script,
+                    topic=topic,
+                    language=language,
+                    is_short=(target_duration < 90),
+                    is_dark_mindset=is_dark_mindset,
+                    target_duration=target_duration,
+                    niche=niche_hint or "",
+                    client=self.client,
+                    use_ai_critic=False,
+                )
+                self.last_quality_report = qa_report
+                print_success(f"AI Script verified & ready with {model_name} (QA: {qa_report['score']}/100)!")
                 return script
             except Exception as e:
                 print_warning(f"Model {model_name} attempt: {e}")
@@ -1105,7 +1118,20 @@ Provide title, description, tags, and each scene with spoken narration and visua
             tags=["#Shorts", "#facts", "#science"] + extra_tags,
             estimated_duration_sec=target_duration,
         )
-        return ensure_subject_outro_cta(fb_script, topic, "hi" if is_hi else "en", is_short=(target_duration < 90), target_duration=target_duration)
+        fb_script = ensure_subject_outro_cta(fb_script, topic, "hi" if is_hi else "en", is_short=(target_duration < 90), target_duration=target_duration)
+        from autotube.scripting.script_quality_gate import ScriptQualityGate
+        fb_script, fb_qa = ScriptQualityGate().verify_and_heal_short_script(
+            fb_script,
+            topic=topic,
+            language=("hi" if is_hi else "en"),
+            is_short=(target_duration < 90),
+            is_dark_mindset=False,
+            target_duration=target_duration,
+            client=None,
+            use_ai_critic=False,
+        )
+        self.last_quality_report = fb_qa
+        return fb_script
 
     def _generate_fallback_long(
         self, topic: str, num_scenes: int
