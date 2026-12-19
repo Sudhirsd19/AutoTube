@@ -38,12 +38,12 @@ _PAUSE_TAG_RE = re.compile(
     re.IGNORECASE,
 )
 _ALL_CUE_TAGS_RE = re.compile(
-    r"\[/?(?:high|intense|loud|punch|whisper|silent|soft|quiet|normal|calm"
+    r"\[/?(?:high|intense|loud|punch|whisper|silent|soft|quiet|normal|calm|brooding|sigh|sighs|sad|ache|weary|gasp|breathe"
     r"|(?:pause|silence|break)(?:[:=\s]+\d+(?:\.\d+)?\s*s?)?)\]",
     re.IGNORECASE,
 )
 _INLINE_SECTION_RE = re.compile(
-    r"\[(/?)(high|intense|loud|punch|whisper|silent|soft|quiet|normal|calm"
+    r"\[(/?)(high|intense|loud|punch|whisper|silent|soft|quiet|normal|calm|brooding|sigh|sighs|sad|ache|weary|gasp|breathe"
     r"|(?:pause|silence|break)(?:[:=\s]+\d+(?:\.\d+)?\s*s?)?)\]",
     re.IGNORECASE,
 )
@@ -76,6 +76,20 @@ _HIGH_CUES = (
 _WHISPER_START_CUES = (
     "quietly", "silently", "in silence", "nobody knows", "listen closely",
     "chupchap", "चुपचाप", "सन्नाटे में", "खामोशी से", "धीरे से",
+)
+
+_SIGH_CUES = (
+    "sigh", "tired of", "exhausted", "drowning", "broke you", "broken", "hurts",
+    "painful", "pain", "regret", "tears", "crying", "alone at", "two in the morning",
+    "2 am", "2am", "hardest pill", "never noticed", "kept giving", "heartbreak",
+    "shrinking yourself", "traded your sleep", " थक", "थक ", "टूट", "दर्द", "आँसू",
+    "अकेलापन", "तन्हा", "अफसोस", "दिल टूट",
+)
+
+_CALM_CUES = (
+    "understand", "realize", "boundary", "boundaries", "respect", "discipline",
+    "patience", "perspective", "observer", "distance", "walk away",
+    "समझ", "धैर्य", "अनुशासन", "सम्मान", "संतुलन", "विवेक",
 )
 
 
@@ -173,8 +187,12 @@ def _canon_mood_token(token: str) -> str:
     t = token.strip().lower()
     if t in {"whisper", "silent", "soft", "quiet"}:
         return "whisper"
+    if t in {"sigh", "sighs", "sad", "ache", "weary", "gasp", "breathe"}:
+        return "sigh"
     if t in {"high", "intense", "loud", "punch"}:
         return "high"
+    if t in {"calm", "brooding"}:
+        return "calm"
     return "normal"
 
 
@@ -182,6 +200,37 @@ def _build_mood_params(mood: str, mode: str, language: str = "en") -> Tuple[int,
     """Return ``(rate_delta_pct, pitch_delta_hz, gain_db, style_instruction)`` for a beat."""
     is_dramatic = mode == "dramatic"
     is_hindi = str(language or "").lower().startswith("hi")
+    if mood == "sigh":
+        rate_delta = -13 if is_dramatic else -9
+        pitch_delta = -3 if is_dramatic else -2
+        gain_db = -3.0 if is_dramatic else -2.2
+        if is_hindi:
+            style = (
+                "हल्की गहरी सांस (sigh) छोड़ते हुए बेहद भावुक, नरम और दर्द भरे संवेदनशील "
+                "अंदाज़ में धीमे और दिल को छू लेने वाले लहजे में बोलें।"
+            )
+        else:
+            style = (
+                "Let out a quiet weary sigh, then speak softly with aching emotional vulnerability, "
+                "tender close-mic warmth and slow reflective pacing."
+            )
+        return rate_delta, pitch_delta, gain_db, style
+
+    if mood == "calm":
+        rate_delta = -5 if is_dramatic else -3
+        pitch_delta = -1
+        gain_db = -0.8
+        if is_hindi:
+            style = (
+                "बेहद शांत, गहरे और सधे हुए गंभीर अंदाज़ में स्वाभाविक ठहराव के साथ बोलें।"
+            )
+        else:
+            style = (
+                "Speak in a deeply calm, brooding, poised baritone voice with steady stoic authority "
+                "and measured emotional stillness."
+            )
+        return rate_delta, pitch_delta, gain_db, style
+
     if mood == "whisper":
         rate_delta = -14 if is_dramatic else -9
         pitch_delta = -5 if is_dramatic else -3
@@ -299,7 +348,9 @@ def _classify_sentence_mood(sentence: str, idx: int, total: int, mode: str) -> s
     low = sentence.lower()
     words = sentence.split()
 
+    has_sigh = any(c in low for c in _SIGH_CUES)
     has_whisper = any(c in low for c in _WHISPER_CUES) or "..." in sentence
+    has_calm = any(c in low for c in _CALM_CUES)
     has_high = (
         "!" in sentence
         or any(c in low for c in _HIGH_CUES)
@@ -312,11 +363,14 @@ def _classify_sentence_mood(sentence: str, idx: int, total: int, mode: str) -> s
         # Short punchy opening hook or question gets high impact
         if len(words) <= 18 or "?" in sentence or has_high or mode == "dramatic":
             return "high"
-        return "normal"
+        return "calm" if has_calm else "normal"
 
     # Climax punchline rule for closing sentence: prefer high punch when impact words/! appear
     if total >= 3 and idx == total - 1 and has_high:
         return "high"
+
+    if has_sigh and not ("!" in sentence and "..." not in sentence):
+        return "sigh"
 
     if has_whisper and not ("!" in sentence and "..." not in sentence):
         return "whisper"
@@ -332,7 +386,7 @@ def _classify_sentence_mood(sentence: str, idx: int, total: int, mode: str) -> s
     if total >= 4 and idx == total - 2 and len(words) <= 16:
         return "whisper"
 
-    return "normal"
+    return "calm" if has_calm else "normal"
 
 
 def analyze_script_dynamics(
@@ -402,9 +456,11 @@ def analyze_script_dynamics(
         prev_m = raw_moods[i - 1]
         curr_m = raw_moods[i]
         candidate = 0.0
-        if curr_m == "whisper" and prev_m != "whisper":
+        if curr_m == "sigh" and prev_m != "sigh":
+            candidate = 0.50 if resolved_mode == "dramatic" else 0.36
+        elif curr_m == "whisper" and prev_m != "whisper":
             candidate = 0.45 if resolved_mode == "dramatic" else 0.30
-        elif curr_m == "high" and prev_m == "whisper":
+        elif curr_m == "high" and prev_m in ("whisper", "sigh"):
             candidate = 0.65 if resolved_mode == "dramatic" else 0.45
         elif i == len(sentences) - 1 and curr_m == "high" and prev_m != "high":
             candidate = 0.50 if resolved_mode == "dramatic" else 0.35
@@ -507,6 +563,23 @@ def build_mood_audio_filter(mood: str, mode: str, gain_db: Optional[float] = Non
     if gain_db is None:
         _, _, gain_db, _ = _build_mood_params(m, resolved_mode)
 
+    if m == "sigh":
+        # Vulnerable aching breath warmth: gentle low-mid chest body + softened highs + intimate drop
+        return (
+            f"highpass=f=68,lowpass=f=9000,"
+            f"equalizer=f=145:t=q:w=1.2:g=2.4,"
+            f"equalizer=f=4400:t=q:w=1.3:g=-2.2,"
+            f"volume={gain_db:+.1f}dB,"
+            f"afade=t=in:st=0:d=0.018"
+        )
+    if m == "calm":
+        # Brooding calm stoic baritone clarity
+        return (
+            f"highpass=f=55,"
+            f"equalizer=f=135:t=q:w=1.3:g=1.4,"
+            f"volume={gain_db:+.1f}dB,"
+            f"afade=t=in:st=0:d=0.015"
+        )
     if m == "whisper":
         # Intimate close-mic curve: warm chest low-mid + softened harsh highs + controlled quiet level
         return (
@@ -738,31 +811,36 @@ def synthesize_dynamic_narration(
             allow_unconstrained_duration=allow_unconstrained_duration,
         )
 
-    is_cloned = is_cloned_voice_id(v_low)
-    is_elevenlabs_voice = is_explicit_elevenlabs_voice(v_low) and bool((os.getenv("ELEVENLABS_API_KEY") or "").strip())
-
-    # Resolve VoiceStudio upfront once so multi-beat never mixes VoiceStudio + cloud voices
-    is_voicestudio = (not is_cloned) and (
-        v_low in ("voicestudio", "local_voice", "omnivoice", "voicestudio_local", "voicestudio_cosmochro", "cosmochro_calm")
-        or v_low.startswith("voicestudio:")
+    # Route local VoiceStudio ONLY when the local daemon is reachable; otherwise
+    # preserve cosmochro/calm cloned reference audio directly via VoiceCloneEngine!
+    is_voicestudio_daemon_req = v_low in ("voicestudio", "local_voice", "omnivoice", "voicestudio_local") or (
+        v_low.startswith("voicestudio") and v_low != "voicestudio_cosmochro"
     )
     use_voicestudio_per_beat = False
     vs_engine_inst = None
-    if is_voicestudio:
+    if is_voicestudio_daemon_req or v_low in ("voicestudio_cosmochro", "cosmochro_calm"):
         try:
             from autotube.voice.voicestudio_engine import VoiceStudioEngine
             vs_engine_inst = VoiceStudioEngine()
-            if vs_engine_inst.is_available(timeout=1.5):
+            if vs_engine_inst.is_available(timeout=1.0):
                 use_voicestudio_per_beat = True
+            elif v_low in ("voicestudio_cosmochro", "cosmochro_calm"):
+                # Keep exact reference voice via VoiceCloneEngine (cosmochro_calm_ref.mp3)
+                print_info("🎭 VoiceStudio offline; routing 'voicestudio_cosmochro' strictly to VoiceCloneEngine.")
             else:
-                # Consistent single-speaker fallback when VoiceStudio daemon is offline
                 clean_voice = "Charon"
                 v_low = "charon"
                 profile = get_voice_profile(clean_voice)
                 print_info("🔄 VoiceStudio offline; running dynamic delivery consistently on Charon.")
         except Exception:
-            clean_voice = "Charon"
-            v_low = "charon"
+            if v_low not in ("voicestudio_cosmochro", "cosmochro_calm"):
+                clean_voice = "Charon"
+                v_low = "charon"
+
+    is_cloned = is_cloned_voice_id(v_low) or (
+        (not use_voicestudio_per_beat) and v_low in ("voicestudio_cosmochro", "cosmochro_calm")
+    )
+    is_elevenlabs_voice = (not is_cloned) and is_explicit_elevenlabs_voice(v_low) and bool((os.getenv("ELEVENLABS_API_KEY") or "").strip())
 
     is_gemini_voice = (not is_cloned) and (not is_elevenlabs_voice) and is_gemini_voice_id(v_low)
 
@@ -807,8 +885,19 @@ def synthesize_dynamic_narration(
         for idx, beat in enumerate(plan.beats):
             raw_beat_audio = temp_dir / f"beat_{idx:02d}_raw.mp3"
             temp_artifacts.append(raw_beat_audio)
+            synth_text = beat.text
+            is_el_v3_beat = "el_v3:" in str(beat_voice or "").lower()
+            if pass_style and is_el_v3_beat and not (pass_language == "hi"):
+                # ElevenLabs v3 supports inline audio direction tags while beat.text stays tag-free for captions
+                v3_prefix = {"sigh": "[sighs] ", "whisper": "[whispers] ", "calm": "[calmly] "}.get(beat.mood, "")
+                if v3_prefix:
+                    synth_text = f"{v3_prefix}{beat.text}"
+            elif pass_style and is_cloned and (pass_language == "en" or (pass_language == "auto" and not any("\u0900" <= c <= "\u097f" for c in beat.text))):
+                # Chatterbox-Turbo (VoiceCloneEngine) supports native human [sigh] paralinguistic cues in cloned voice!
+                if beat.mood == "sigh":
+                    synth_text = f"[sigh] {beat.text}"
             call_kwargs: Dict[str, Any] = {
-                "text": beat.text,
+                "text": synth_text,
                 "output_audio_path": raw_beat_audio,
                 "voice": beat_voice,
                 "allow_unconstrained_duration": allow_unconstrained_duration,
@@ -827,7 +916,8 @@ def synthesize_dynamic_narration(
                 call_kwargs["rate"] = _combine_rate(resolved_base_rate, beat.rate_delta_pct)
                 call_kwargs["pitch"] = _combine_pitch(resolved_base_pitch, beat.pitch_delta_hz)
             if pass_voicestudio:
-                call_kwargs["instruct"] = "[whisper]" if beat.mood == "whisper" else ("[calm]" if beat.mood == "normal" else "[intense]")
+                vs_inst_tag = "[sigh]" if beat.mood == "sigh" else ("[whisper]" if beat.mood == "whisper" else ("[calm]" if beat.mood in ("normal", "calm") else "[intense]"))
+                call_kwargs["instruct"] = vs_inst_tag
                 base_spd = resolved_speed if resolved_speed is not None else 1.0
                 call_kwargs["speed"] = max(0.65, min(1.50, base_spd * (1.0 + (beat.rate_delta_pct / 100.0))))
                 call_kwargs["allow_fallback"] = False
@@ -884,6 +974,15 @@ def synthesize_dynamic_narration(
                 pass_edge_rate_pitch=True,
                 pass_language=clone_lang,
             )
+            if attempt_out is None:
+                print_warning(f"   🔄 Retrying cloned voice '{clean_voice}' once to preserve exact clone identity...")
+                attempt_out = _synthesize_all_beats(
+                    clone_fn,
+                    beat_voice=clean_voice,
+                    pass_style=True,
+                    pass_edge_rate_pitch=True,
+                    pass_language=clone_lang,
+                )
             if attempt_out is None and bool((os.getenv("ELEVENLABS_API_KEY") or "").strip()):
                 print_warning("   🔄 Voice clone beat failed; switching ALL beats cleanly to ElevenLabs 'el_brian' for single-speaker consistency.")
                 attempt_out = _synthesize_all_beats(

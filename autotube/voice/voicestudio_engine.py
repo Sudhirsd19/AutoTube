@@ -245,12 +245,31 @@ class VoiceStudioEngine:
         scenes: Optional[List[Dict[str, Any]]],
         speed: float = 0.90,
     ) -> TTSResult:
-        """Gracefully routes to calm Gemini Charon TTS first, then Edge-TTS, preserving speed."""
+        """Clone reference audio via VoiceCloneEngine first when offline, before falling back to Gemini/Edge."""
         from autotube.voice.audio_effects import normalize_voice_speed, speed_to_edge_rate
 
         resolved_speed = normalize_voice_speed(speed, default=0.90)
         rate_str = speed_to_edge_rate(resolved_speed)
         is_hindi = any("\u0900" <= c <= "\u097f" for c in text)
+
+        v_low = str(voice or self.default_voice or "").lower().strip()
+        if (COSMOCHRO_REF_AUDIO.exists() or "clone" in v_low) and os.getenv("HF_TOKEN"):
+            try:
+                from autotube.voice.voice_cloner import VoiceCloneEngine
+                target_clone = v_low if ("clone" in v_low or v_low in ("voicestudio_cosmochro", "cosmochro_calm")) else "voicestudio_cosmochro"
+                print_info(f"🔄 VoiceStudio daemon offline; synthesizing exact reference clone '{target_clone}' via HF Chatterbox...")
+                return VoiceCloneEngine(default_voice=target_clone).synthesize(
+                    text=text,
+                    output_audio_path=output_audio_path,
+                    voice=target_clone,
+                    scenes=scenes,
+                    rate=rate_str,
+                    language="hi" if is_hindi else "en",
+                    allow_fallback=False,
+                )
+            except Exception as cl_err:
+                print_warning(f"Reference clone fallback skipped ({cl_err}); trying calm Gemini TTS...")
+
         try:
             from autotube.voice.gemini_tts import GeminiTTSEngine
             if os.getenv("GEMINI_API_KEY"):

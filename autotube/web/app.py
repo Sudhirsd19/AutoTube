@@ -424,7 +424,7 @@ class DirectorRenderRequest(BaseModel):
 
     voice_echo: int = 0
 
-    voice_dynamics: str = "off"
+    voice_dynamics: str = "cinematic"
 
     bgm_filename: Optional[str] = "auto"
 
@@ -4213,7 +4213,7 @@ def run_director_render_task(req_data: dict):
 
                     voice_echo=int(req_data.get("voice_echo", 0) or 0),
 
-                    voice_dynamics=str(req_data.get("voice_dynamics", "off") or "off"),
+                    voice_dynamics=str(req_data.get("voice_dynamics") or "cinematic"),
 
                     voice_speed=float(req_data.get("voice_speed", 0.90) or 0.90),
 
@@ -4253,7 +4253,7 @@ def run_director_render_task(req_data: dict):
 
                     voice_echo=int(req_data.get("voice_echo", 0) or 0),
 
-                    voice_dynamics=str(req_data.get("voice_dynamics", "off") or "off"),
+                    voice_dynamics=str(req_data.get("voice_dynamics") or "cinematic"),
 
                     voice_speed=float(req_data.get("voice_speed", 0.90) or 0.90),
 
@@ -4438,7 +4438,7 @@ def run_director_render_task(req_data: dict):
                     visual_mode=clean_v_mode,
                     character_hint=req_data.get("character_name"),
                     voice_echo=int(req_data.get("voice_echo", 0) or 0),
-                    voice_dynamics=str(req_data.get("voice_dynamics", "off") or "off"),
+                    voice_dynamics=str(req_data.get("voice_dynamics") or "cinematic"),
                     voice_speed=float(req_data.get("voice_speed", 0.90) or 0.90),
                 )
 
@@ -4557,7 +4557,7 @@ def run_director_render_task(req_data: dict):
 
             voice_echo=int(req_data.get("voice_echo", 0) or 0),
 
-            voice_dynamics=str(req_data.get("voice_dynamics", "off") or "off"),
+            voice_dynamics=str(req_data.get("voice_dynamics") or "cinematic"),
 
             bgm_filename=req_data.get("bgm_filename", "auto"),
 

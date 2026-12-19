@@ -276,7 +276,7 @@ def test_web_upload_voiceover_slots_and_english_ui_controls(tmp_path):
     assert "selectNoirVoice" in html
     assert 'value="joker_heath"' in html
     assert 'value="joker_joaquin"' in html
-    assert '<option value="off" selected>' in html
+    assert '<option value="cinematic" selected>' in html
     assert "data.description" in html
     assert "data.tags_string" in html
     assert "data.pinned_comment" in html

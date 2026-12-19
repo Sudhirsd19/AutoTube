@@ -481,7 +481,7 @@ class AutoPilot:
                 )
                 from autotube.voice.dynamic_director import normalize_dynamics_mode
                 item_echo = normalize_echo_level(slot_data.get("voice_echo", slot_data.get("echo", 0)))
-                item_dynamics = normalize_dynamics_mode(slot_data.get("voice_dynamics", "off"))
+                item_dynamics = normalize_dynamics_mode(slot_data.get("voice_dynamics", "cinematic"))
                 item_speed = normalize_voice_speed(slot_data.get("voice_speed"), default=DEFAULT_VOICE_SPEED)
                 item_rate_str = speed_to_edge_rate(item_speed)
 
@@ -550,7 +550,7 @@ class AutoPilot:
                 from autotube.voice.audio_effects import normalize_echo_level
                 from autotube.voice.dynamic_director import normalize_dynamics_mode
                 item_echo = normalize_echo_level(slot_data.get("voice_echo", slot_data.get("echo", 0)))
-                item_dynamics = normalize_dynamics_mode(slot_data.get("voice_dynamics", "off"))
+                item_dynamics = normalize_dynamics_mode(slot_data.get("voice_dynamics", "cinematic"))
                 from autotube.voice.audio_effects import DEFAULT_VOICE_SPEED, normalize_voice_speed
                 item_speed = normalize_voice_speed(slot_data.get("voice_speed"), default=DEFAULT_VOICE_SPEED)
 
@@ -591,7 +591,7 @@ class AutoPilot:
             )
             from autotube.voice.dynamic_director import normalize_dynamics_mode
             item_echo = normalize_echo_level(item.get("voice_echo", item.get("echo", 0)))
-            item_dynamics = normalize_dynamics_mode(item.get("voice_dynamics", "off"))
+            item_dynamics = normalize_dynamics_mode(item.get("voice_dynamics", "cinematic"))
             item_speed = normalize_voice_speed(item.get("voice_speed"), default=DEFAULT_VOICE_SPEED)
             item_rate_str = speed_to_edge_rate(item_speed)
             item_niche = item["niche"]

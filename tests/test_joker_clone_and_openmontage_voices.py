@@ -414,3 +414,56 @@ def test_replica_ytdlp_opts_and_slots_ui_markers(tmp_path):
     html = (Path(__file__).resolve().parent.parent / "autotube" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
     assert "flex-1 min-w-0 w-full bg-slate-950 border border-slate-800" in html
     assert "const dynVal = isHindi ? 'off'" in html
+
+
+def test_voicestudio_cosmochro_routes_to_clone_engine_when_daemon_offline(tmp_path, monkeypatch):
+    """When VoiceStudio daemon (:3900) is offline, voicestudio_cosmochro clones cosmochro_calm_ref.mp3 via VoiceCloneEngine instead of switching to Charon."""
+    import sys
+    from autotube.voice.dynamic_director import synthesize_dynamic_narration
+    from autotube.voice.voice_cloner import resolve_clone_spec
+    from autotube.voice.voicestudio_engine import VoiceStudioEngine
+
+    ref_mp3 = _make_wav(tmp_path / "cosmochro_calm_ref.mp3", seconds=0.5)
+    out_wav = _make_wav(tmp_path / "clone_cosmo_out.wav", seconds=0.7)
+    monkeypatch.setenv("HF_TOKEN", "hf_test_token")
+    monkeypatch.setattr("autotube.voice.voice_cloner.CLONE_REFS_DIR", tmp_path)
+    monkeypatch.setattr("autotube.voice.voice_cloner.FALLBACK_CALM_REF", ref_mp3)
+    monkeypatch.setattr("autotube.voice.voicestudio_engine.COSMOCHRO_REF_AUDIO", ref_mp3)
+
+    assert resolve_clone_spec("voicestudio_cosmochro")["ref_path"] == ref_mp3
+
+    cloned_spaces = []
+
+    class _FakeCosmoClient:
+        def __init__(self, space_id, **kwargs):
+            self.space_id = space_id
+
+        def predict(self, **kwargs):
+            cloned_spaces.append(self.space_id)
+            return str(out_wav)
+
+    fake_gc = SimpleNamespace(Client=_FakeCosmoClient, handle_file=lambda p: p)
+    with patch("autotube.voice.voicestudio_engine.VoiceStudioEngine.is_available", return_value=False), \
+         patch.dict(sys.modules, {"gradio_client": fake_gc}):
+        # 1. Dynamic director route
+        res_dyn = synthesize_dynamic_narration(
+            text="[calm] Silence reveals everything. [/calm] [pause:0.35] [whisper] Watch closely. [/whisper]",
+            output_audio_path=tmp_path / "cosmo_dyn.mp3",
+            voice="voicestudio_cosmochro",
+            dynamics_mode="cinematic",
+            language="en",
+        )
+        assert res_dyn.audio_path.exists()
+        assert any("chatterbox" in s.lower() for s in cloned_spaces)
+
+        # 2. Direct VoiceStudioEngine offline fallback route
+        cloned_spaces.clear()
+        res_vs = VoiceStudioEngine().synthesize(
+            text="They only respect quiet strength.",
+            output_audio_path=tmp_path / "cosmo_direct.mp3",
+            voice="voicestudio_cosmochro",
+            allow_fallback=True,
+        )
+        assert res_vs.audio_path.exists()
+        assert any("chatterbox" in s.lower() for s in cloned_spaces)
+

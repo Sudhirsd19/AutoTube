@@ -307,3 +307,68 @@ def test_web_api_and_autopilot_persist_and_forward_echo_and_dynamics(tmp_path, m
     assert noir_kwargs[0]["voice_dynamics"] == "dramatic"
     assert rem_kwargs[0]["voice_echo"] == 20
     assert rem_kwargs[0]["voice_dynamics"] == "cinematic"
+
+
+def test_sigh_and_calm_emotions_and_cloned_chatterbox_turbo_cue(tmp_path, monkeypatch):
+    """Dynamic Voice Director supports [sigh] and [calm] cues cleanly and passes [sigh] natively to Chatterbox-Turbo."""
+    tagged = (
+        "[high] Stop shrinking yourself! [/high] [pause:0.4] "
+        "[sigh] For years you traded your sleep and loyalty. [/sigh] [pause:0.35] "
+        "[calm] Watch how silence exposes fake people. [/calm]"
+    )
+    clean = strip_delivery_tags(tagged)
+    assert "[sigh]" not in clean and "[calm]" not in clean
+
+    plan = analyze_script_dynamics(tagged, mode="dramatic", language="en")
+    assert [b.mood for b in plan.beats] == ["high", "sigh", "calm"]
+    assert "volume=-3.0dB" in build_mood_audio_filter("sigh", "dramatic")
+    assert "volume=-0.8dB" in build_mood_audio_filter("calm", "cinematic")
+
+    # Auto classification picks up heartbreak / sigh phrases automatically
+    auto_plan = analyze_script_dynamics(
+        "Notice who disappears first! You are tired of drowning for people who never noticed at two in the morning. Respect your boundaries.",
+        mode="cinematic",
+        language="en",
+    )
+    assert any(b.mood == "sigh" for b in auto_plan.beats)
+
+    # Verify VoiceCloneEngine keeps [sigh] on Turbo prompt while stripping it from captions/timings
+    import sys
+    from autotube.voice.voice_cloner import VoiceCloneEngine
+
+    ref_wav = _make_sine_wav(tmp_path / "joker_clone_ref.wav", seconds=0.5)
+    synth_wav = _make_sine_wav(tmp_path / "turbo_out.wav", seconds=0.7)
+    monkeypatch.setenv("HF_TOKEN", "hf_test_token")
+    monkeypatch.setattr("autotube.voice.voice_cloner.CLONE_REFS_DIR", tmp_path)
+    monkeypatch.setattr("autotube.voice.voice_cloner.DEFAULT_JOKER_REF", ref_wav)
+
+    turbo_calls = []
+
+    class _FakeTurboClient:
+        def __init__(self, space_id, **kwargs):
+            self.space_id = space_id
+
+        def predict(self, **kwargs):
+            turbo_calls.append((self.space_id, dict(kwargs)))
+            return str(synth_wav)
+
+    fake_gc = SimpleNamespace(Client=_FakeTurboClient, handle_file=lambda p: p)
+    with patch.dict(sys.modules, {"gradio_client": fake_gc}):
+        out_mp3 = tmp_path / "clone_sigh_dynamic.mp3"
+        res = synthesize_dynamic_narration(
+            text="[sigh] Nobody tells you how heavy false loyalty gets. [/sigh] [pause:0.35] [whisper] Stay quiet and watch. [/whisper]",
+            output_audio_path=out_mp3,
+            voice="joker_clone",
+            dynamics_mode="cinematic",
+            language="en",
+        )
+        assert out_mp3.exists() and res.duration_seconds > 1.0
+        # Chatterbox-Turbo received [sigh] cue on beat 1 while word timings/captions remain completely tag-free
+        assert any("[sigh]" in c[1].get("text", "") for c in turbo_calls if "turbo" in c[0])
+        assert all("[" not in w.word and "]" not in w.word for w in res.words)
+
+    html = (PROJECT_ROOT / "autotube" / "web" / "templates" / "index.html").read_text(encoding="utf-8")
+    assert "applyVoiceCueTag('sigh')" in html
+    assert "applyVoiceCueTag('calm')" in html
+    assert "_isBilingualCloneVoice" in html
+

@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 import base64
 import json
 from pathlib import Path
@@ -349,15 +350,19 @@ class TTSEngine:
         active_key = api_key or self.elevenlabs_api_key
         print_info(f"🎙️ Synthesizing ElevenLabs voiceover (Voice: {voice_id}, Model: {chosen_model})...")
 
+        # Strip non-v3 audio tags so v2 never speaks "[sighs]" literally, while eleven_v3 keeps them natively
+        _EL_TAG_RE = re.compile(r"\[(?:sigh|sighs|whispers?|calmly|gasp|scoffs?|exhales?)\]", re.IGNORECASE)
+        req_text = text if chosen_model == "eleven_v3" else re.sub(r"\s{2,}", " ", _EL_TAG_RE.sub(" ", text)).strip()
+
         language_code = "hi" if has_devanagari or v_key in {"madhur", "swara", "akashvani", "hindi", "hi"} else "en"
         style_low = (style or "").lower()
-        el_stability = 0.38 if any(k in style_low for k in ("whisper", "soft", "intimate")) else (
+        el_stability = 0.35 if any(k in style_low for k in ("whisper", "soft", "intimate", "sigh", "vulnerable", "sad")) else (
             0.35 if any(k in style_low for k in ("commanding", "intense", "punch")) else 0.48
         )
         el_style = 0.25 if chosen_model != "eleven_v3" else 0.0
 
         req_body: Dict[str, Any] = {
-            "text": text,
+            "text": req_text,
             "model_id": chosen_model,
             "voice_settings": {
                 "stability": el_stability,
@@ -456,6 +461,7 @@ class TTSEngine:
                     duration=round(current_end - current_start, 3),
                 )
             )
+        words = [w for w in words if not _EL_TAG_RE.fullmatch(w.word.strip())]
 
         if not words and duration > 0:
             tokens = text.split()

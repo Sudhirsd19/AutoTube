@@ -801,6 +801,8 @@
                   <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mr-1">🎭 Voice Cues:</span>
                   <button type="button" onclick="applyVoiceCueTag('high')" class="px-2 py-0.5 rounded bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-[10px] text-rose-200 font-semibold transition" title="Selected text (or new line) को High / Punchy अंदाज़ में बोलें">🔥 [high]</button>
                   <button type="button" onclick="applyVoiceCueTag('whisper')" class="px-2 py-0.5 rounded bg-indigo-950/70 hover:bg-indigo-900 border border-indigo-500/40 text-[10px] text-indigo-200 font-semibold transition" title="Selected text (or new line) को धीमा / Whisper / Silent अंदाज़ में बोलें">🤫 [whisper]</button>
+                  <button type="button" onclick="applyVoiceCueTag('sigh')" class="px-2 py-0.5 rounded bg-teal-950/70 hover:bg-teal-900 border border-teal-500/40 text-[10px] text-teal-200 font-semibold transition" title="गहरी सांस / Sigh + दर्द भरे भावुक लहजे में बोलें">💨 [sigh]</button>
+                  <button type="button" onclick="applyVoiceCueTag('calm')" class="px-2 py-0.5 rounded bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-500/40 text-[10px] text-cyan-200 font-semibold transition" title="शांत, गंभीर और ठहरे हुए अंदाज़ में बोलें">🌊 [calm]</button>
                   <button type="button" onclick="applyVoiceCueTag('normal')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600/50 text-[10px] text-slate-200 font-semibold transition" title="Normal storytelling tone">🎙️ [normal]</button>
                   <button type="button" onclick="insertPauseTag('0.6')" class="px-2 py-0.5 rounded bg-amber-950/70 hover:bg-amber-900 border border-amber-500/40 text-[10px] text-amber-200 font-semibold transition" title="Cursor par 0.6s dramatic silence pause daalein">⏸ +0.6s Pause</button>
                 </div>
@@ -871,9 +873,10 @@
             </div>
             
             <select id="director-select-voice" onchange="syncNoirVoiceCardsFromSelect()" class="w-full glass bg-slate-900 px-3 py-2 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan">
-              <optgroup label="🃏 CLONED CHARACTER VOICES (EN & HI)">
+              <optgroup id="studio-cloned-voices-group" label="🃏 CLONED CHARACTER VOICES (EN & HI)">
                 <option value="joker_clone">🃏 Joker Clone — Deep Theatrical Raspy (English &amp; Hindi) 🔥 CLONED</option>
                 <option value="joker_clone_intense">🃏 Joker Clone (Intense) — Dramatic Villain (English &amp; Hindi)</option>
+                <option value="voicestudio_cosmochro">🖤 CosmoChronicle Calm Clone — Deep Stoic (EN &amp; Hindi) ⭐ CLONED</option>
               </optgroup>
               <optgroup label="✨ OPENMONTAGE ELEVENLABS ULTRA-REALISTIC (EN & HI)">
                 <option value="el_brian">✨ Brian — Deep Cinematic Documentary Narrator ⭐ #1</option>
@@ -958,9 +961,9 @@
                 <span class="text-slate-400">🎭 Script Mood Delivery (Auto Silent/Normal/High):</span>
               </div>
               <select id="studio-voice-dynamics" onchange="if(document.getElementById('director-script-input').value.trim()) analyzeScriptVoiceBeats();" class="w-full glass bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-white focus:outline-none focus:border-brand-cyan cursor-pointer">
-                <option value="off" selected>🎙️ Normal Natural Voice (OpenMontage Continuous Emotion, No High/Low Mix) ⭐</option>
-                <option value="cinematic">🎬 Auto Cinematic (Silent/Whisper ↔ Normal ↔ High Punch)</option>
-                <option value="dramatic">⚡ Dramatic High-Contrast (Longer Pauses + Stronger Peaks)</option>
+                <option value="cinematic" selected>🎬 Auto Script Emotion (Calm ↔ Whisper ↔ Sigh ↔ Intense Punch) ⭐</option>
+                <option value="dramatic">⚡ Dramatic High-Contrast (Longer Pauses + Deeper Whispers &amp; Sighs)</option>
+                <option value="off">🎙️ Flat Normal Voice (Single Tone, No Dynamic Emotion Mix)</option>
               </select>
             </div>
 
@@ -2795,11 +2798,11 @@
                     <option value="100" ${(slot.voice_echo || 0) == 100 ? 'selected' : ''}>💀 Max</option>
                   </select>
                   <select id="slot-dynamics-${slot.id}" onchange="updateSlotField('${slot.id}', 'voice_dynamics', this.value); markSlotsUnsaved();"
-                    title="🎙️ Voice Delivery (Normal OpenMontage vs High/Low Mix)" 
+                    title="🎙️ Script-Aware Voice Emotions (Calm / Whisper / Sigh / Intense)" 
                     class="w-full bg-slate-950 border border-slate-800 text-amber-300 text-[10px] px-1.5 py-0.5 rounded-md focus:outline-none focus:border-amber-500 cursor-pointer">
-                    <option value="off" ${(slot.voice_dynamics || 'off') === 'off' ? 'selected' : ''}>🎙️ Normal</option>
-                    <option value="cinematic" ${slot.voice_dynamics === 'cinematic' ? 'selected' : ''}>🎭 Auto</option>
+                    <option value="cinematic" ${(slot.voice_dynamics || 'cinematic') === 'cinematic' ? 'selected' : ''}>🎭 Auto</option>
                     <option value="dramatic" ${slot.voice_dynamics === 'dramatic' ? 'selected' : ''}>⚡ Drama</option>
+                    <option value="off" ${slot.voice_dynamics === 'off' ? 'selected' : ''}>🎙️ Flat</option>
                   </select>
                   <select id="slot-speed-${slot.id}" onchange="updateSlotField('${slot.id}', 'voice_speed', parseFloat(this.value)); markSlotsUnsaved();"
                     title="⏱️ Voice Delivery Speed (Default 0.90x)"
@@ -2927,6 +2930,9 @@
       'umbriel', 'achird', 'puck', 'aoede', 'kore',
       'voicestudio_cosmochro', 'cosmochro_calm', 'voicestudio_local'
     ];
+    function _isBilingualCloneVoice(vLow) {
+      return OPENMONTAGE_SLOT_VOICES.includes(vLow) || vLow.includes('clone') || vLow.startsWith('clone:');
+    }
 
     function playSlotVoicePreview(slotId) {
       const slot = (currentSlotsConfig.slots || []).find(s => s.id === slotId);
@@ -3024,7 +3030,7 @@
         }
 
         const vLower = (slot.voice || '').toLowerCase();
-        if (!OPENMONTAGE_SLOT_VOICES.includes(vLower) && slot.voice && slot.voice !== 'auto') {
+        if (!_isBilingualCloneVoice(vLower) && slot.voice && slot.voice !== 'auto') {
           const hindiVoices = ['madhur', 'swara', 'akashvani', 'hi_deep_cinematic_male', 'hi_calm_male', 'hi_cinematic_male', 'hi_authoritative_male', 'hi_young_male', 'hi_deep_female', 'hi_calm_female', 'hi_cinematic_female'];
           const englishVoices = ['adam', 'christopher', 'guy', 'aria', 'andrew', 'en_deep_cinematic_male', 'en_deep_british_male', 'en_calm_british_male', 'en_cinematic_narrator', 'en_deep_warm_male', 'en_authoritative_male', 'en_calm_female', 'en_cinematic_female'];
           if (isHindi && !hindiVoices.includes(slot.voice)) slot.voice = 'Charon';
@@ -3049,7 +3055,7 @@
         if (langSelect) langSelect.value = slot.language;
 
         const vLower = (slot.voice || '').toLowerCase();
-        if (!OPENMONTAGE_SLOT_VOICES.includes(vLower) && slot.voice && slot.voice !== 'auto') {
+        if (!_isBilingualCloneVoice(vLower) && slot.voice && slot.voice !== 'auto') {
           slot.voice = isHindi ? 'Charon' : 'Algenib';
           const vSelect = document.getElementById(`slot-voice-${id}`);
           if (vSelect) vSelect.value = slot.voice;
@@ -3927,7 +3933,18 @@
       } else if (lang === 'en' && btnEn) {
         btnEn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-purple-600 text-white shadow-md';
         if (pubChSelect) pubChSelect.value = 'english';
-        if (voiceSelect) voiceSelect.value = 'Algenib';
+        // Preserve user's selected English/cloned voice! Only auto-switch when coming from a Hindi/auto voice.
+        if (voiceSelect) {
+          const curV = (voiceSelect.value || '').trim();
+          const curLow = curV.toLowerCase();
+          const isClonedSelected = curLow.includes('clone') || curLow === 'voicestudio_cosmochro' || curLow === 'cosmochro_calm';
+          const isHindiVoice = curLow === 'auto' || curLow.startsWith('hi_') || curLow === 'akashvani' || curLow === 'madhur' || curLow === 'charon';
+          if (!isClonedSelected && (!curV || isHindiVoice)) {
+            voiceSelect.value = 'joker_clone';
+          }
+        }
+        const dynSel = document.getElementById('studio-voice-dynamics');
+        if (dynSel && dynSel.value === 'off') dynSel.value = 'cinematic';
         if (typeof syncNoirVoiceCardsFromSelect === 'function') syncNoirVoiceCardsFromSelect();
         if (bgmSelect) bgmSelect.value = 'noir_piano';
         if (vModeSelect) vModeSelect.value = 'dark_noir';
@@ -4595,6 +4612,19 @@
         if (!data || !data.success) return;
         window.OM_VOICE_CATALOG = data;
         window.CUSTOM_CLONE_VOICES = data.cloned || [];
+        // Dynamically populate any custom uploaded cloned voices into Studio voice dropdown
+        const studioCloneGrp = document.getElementById('studio-cloned-voices-group');
+        if (studioCloneGrp && Array.isArray(data.cloned)) {
+          data.cloned.forEach(c => {
+            if (!c || !c.id) return;
+            if (![...studioCloneGrp.querySelectorAll('option')].some(o => o.value === c.id)) {
+              const opt = document.createElement('option');
+              opt.value = c.id;
+              opt.textContent = `🧬 ${c.name || c.id} (Cloned EN & HI)`;
+              studioCloneGrp.appendChild(opt);
+            }
+          });
+        }
         renderOpenMontageStudioCards(window.OM_ACTIVE_TAB);
         if (typeof renderSlotsMatrix === 'function' && currentSlotsConfig && Array.isArray(currentSlotsConfig.slots) && currentSlotsConfig.slots.length) {
           renderSlotsMatrix();
@@ -4804,7 +4834,7 @@
         ta.selectionStart = start;
         ta.selectionEnd = start + openTag.length + selected.trim().length + closeTag.length;
       } else {
-        const snippet = mood === 'whisper' ? 'Your hidden truth here.' : (mood === 'high' ? 'Powerful punchline here!' : 'Story line here.');
+        const snippet = mood === 'whisper' ? 'Your hidden truth here.' : (mood === 'sigh' ? 'For years you stayed silent.' : (mood === 'calm' ? 'Watch how silence speaks louder.' : (mood === 'high' ? 'Powerful punchline here!' : 'Story line here.')));
         const prefix = (start > 0 && val[start - 1] !== '\n' && val[start - 1] !== ' ') ? ' ' : '';
         const ins = `${prefix}[${mood}] ${snippet} [/${mood}]`;
         ta.value = val.slice(0, start) + ins + val.slice(end);
@@ -4832,7 +4862,7 @@
       const box = document.getElementById('studio-beats-preview');
       if (!ta || !box) return;
       const text = (ta.value || '').trim();
-      const mode = document.getElementById('studio-voice-dynamics')?.value || 'off';
+      const mode = document.getElementById('studio-voice-dynamics')?.value || 'cinematic';
       if (!text) {
         box.classList.add('hidden');
         box.innerHTML = '';
@@ -4855,8 +4885,12 @@
           ? 'bg-rose-950/80 border-rose-500/50 text-rose-200'
           : (m === 'whisper'
             ? 'bg-indigo-950/80 border-indigo-500/50 text-indigo-200'
-            : 'bg-slate-800/80 border-slate-600/50 text-slate-200');
-        const badgeLabel = (m) => m === 'high' ? '🔥 HIGH' : (m === 'whisper' ? '🤫 SILENT/WHISPER' : '🎙️ NORMAL');
+            : (m === 'sigh'
+              ? 'bg-teal-950/80 border-teal-500/50 text-teal-200'
+              : (m === 'calm'
+                ? 'bg-cyan-950/80 border-cyan-500/50 text-cyan-200'
+                : 'bg-slate-800/80 border-slate-600/50 text-slate-200')));
+        const badgeLabel = (m) => m === 'high' ? '🔥 HIGH' : (m === 'whisper' ? '🤫 WHISPER' : (m === 'sigh' ? '💨 SIGH/ACHE' : (m === 'calm' ? '🌊 CALM' : '🎙️ NORMAL')));
         const htmlParts = data.beats.map(b => {
           const pHtml = b.pause_before > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-500/40 text-amber-300 font-mono">⏸ ${b.pause_before}s</span>` : '';
           const previewSnippet = _escapeBeatText((b.text || '').split(/\s+/).slice(0, 6).join(' ')) + ((b.text || '').split(/\s+/).length > 6 ? '…' : '');
@@ -5212,7 +5246,7 @@
       const titleInput = document.getElementById('director-video-title');
       const scriptInput = document.getElementById('director-script-input');
       const charEl = document.getElementById('director-noir-character');
-      const voice = document.getElementById('director-select-voice')?.value || 'voicestudio_cosmochro';
+      const voice = document.getElementById('director-select-voice')?.value || 'joker_clone';
       const bgm = document.getElementById('director-select-bgm')?.value || 'noir_piano';
       const bgmVol = parseFloat(document.getElementById('slider-bgm-volume')?.value || 0.18);
       const revoice = document.getElementById('director-replica-revoice')?.checked || false;
@@ -5260,7 +5294,7 @@
             bgm_filename: bgm,
             bgm_volume: bgmVol,
             voice_echo: parseInt(document.getElementById('slider-voice-echo')?.value || 0),
-            voice_dynamics: document.getElementById('studio-voice-dynamics')?.value || 'off',
+            voice_dynamics: document.getElementById('studio-voice-dynamics')?.value || 'cinematic',
             voice_speed: parseFloat(document.getElementById('slider-voice-speed')?.value || 0.90),
             subtitle_style: 'cinematic',
             video_format: 'short',
@@ -5359,7 +5393,7 @@
             render_engine: renderEngine,
             voice_speed: speed,
             voice_echo: parseInt(document.getElementById('slider-voice-echo')?.value || 0),
-            voice_dynamics: document.getElementById('studio-voice-dynamics')?.value || 'off',
+            voice_dynamics: document.getElementById('studio-voice-dynamics')?.value || 'cinematic',
             bgm_filename: bgm,
             bgm_volume: volume,
             subtitle_style: subStyle,

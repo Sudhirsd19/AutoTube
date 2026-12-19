@@ -580,6 +580,19 @@ class NoirShortsRenderer:
                 voice_speed=resolved_speed,
             )
             tts_words = [{"word": w.word, "start": w.start, "end": w.end} for w in (res.words or [])]
+        elif v_low in ("voicestudio_cosmochro", "cosmochro_calm", "voicestudio_local") or v_low.startswith("voicestudio"):
+            from autotube.voice.voicestudio_engine import VoiceStudioEngine
+            vs = VoiceStudioEngine(default_voice="cosmochro_calm")
+            res = vs.synthesize(
+                text=clean_text,
+                output_audio_path=synth_path,
+                voice=voice,
+                instruct="[calm]",
+                speed=resolved_speed,
+                scenes=scenes,
+                allow_fallback=True,
+            )
+            tts_words = [{"word": w.word, "start": w.start, "end": w.end} for w in (res.words or [])]
         elif is_cloned_voice_id(v_low):
             cloner = VoiceCloneEngine(default_voice=voice)
             res = cloner.synthesize(
@@ -598,19 +611,6 @@ class NoirShortsRenderer:
                 output_audio_path=synth_path,
                 voice=voice,
                 scenes=scenes,
-            )
-            tts_words = [{"word": w.word, "start": w.start, "end": w.end} for w in (res.words or [])]
-        elif v_low in ("voicestudio_cosmochro", "cosmochro_calm", "voicestudio_local") or v_low.startswith("voicestudio"):
-            from autotube.voice.voicestudio_engine import VoiceStudioEngine
-            vs = VoiceStudioEngine(default_voice="cosmochro_calm")
-            res = vs.synthesize(
-                text=clean_text,
-                output_audio_path=synth_path,
-                voice=voice,
-                instruct="[calm]",
-                speed=resolved_speed,
-                scenes=scenes,
-                allow_fallback=True,
             )
             tts_words = [{"word": w.word, "start": w.start, "end": w.end} for w in (res.words or [])]
         else:

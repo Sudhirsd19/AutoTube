@@ -894,9 +894,10 @@ Output STRICT JSON with these keys:
         if dyn_mode != "off":
             default_sample = (
                 "[high] ध्यान से सुनो... असली ताकत शोर मचाने में नहीं, खामोशी में होती है। [/high] [pause:0.45] "
+                "[sigh] दिल के अंदर के दर्द को हर किसी को मत दिखाओ। [/sigh] [pause:0.35] "
                 "[whisper] लोग आपकी चुप्पी से सबसे ज़्यादा डरते हैं। [/whisper]"
                 if is_hi_sample
-                else "[high] Most people talk too much. [/high] [pause:0.4] [whisper] Listen closely to what silence reveals. [/whisper] [pause:0.45] [high] Never reveal your next move. [/high]"
+                else "[high] Most people talk too much. [/high] [pause:0.4] [sigh] For years you carried loyalty for people who never noticed. [/sigh] [pause:0.4] [whisper] Listen closely to what silence reveals. [/whisper]"
             )
             res = synthesize_dynamic_narration(
                 text=(sample_text or "").strip() or default_sample,
@@ -1971,7 +1972,7 @@ Return ONLY a JSON list of scene objects matching this structure:
         character_name: Optional[str] = None,
         source_video_url: Optional[str] = None,
         voice_echo: int = 0,
-        voice_dynamics: str = "off",
+        voice_dynamics: str = "cinematic",
     ) -> Dict[str, Any]:
         """Render complete custom Short (9:16) or Long (16:9) video matching user script, voice, BGM, and visual choices."""
         slug = sanitize_filename(title or "custom_video")

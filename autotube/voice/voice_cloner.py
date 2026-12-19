@@ -50,6 +50,24 @@ VOICE_CLONE_PRESETS: Dict[str, Dict[str, Any]] = {
         "cfg_weight": 0.45,
         "fallback_voice": "el_callum",
     },
+    "voicestudio_cosmochro": {
+        "id": "voicestudio_cosmochro",
+        "name": "🖤 CosmoChronicle Calm Clone — Deep Stoic (EN & Hindi) ⭐ CLONED",
+        "ref_filename": "cosmochro_calm_ref.mp3",
+        "exaggeration": 0.42,
+        "temperature": 0.68,
+        "cfg_weight": 0.55,
+        "fallback_voice": "el_brian",
+    },
+    "cosmochro_calm": {
+        "id": "cosmochro_calm",
+        "name": "🖤 CosmoChronicle Calm Clone — Deep Stoic (EN & Hindi) ⭐ CLONED",
+        "ref_filename": "cosmochro_calm_ref.mp3",
+        "exaggeration": 0.42,
+        "temperature": 0.68,
+        "cfg_weight": 0.55,
+        "fallback_voice": "el_brian",
+    },
 }
 
 
@@ -95,7 +113,7 @@ def is_cloned_voice_id(voice_id: Optional[str]) -> bool:
     clean = (voice_id or "").strip().lower()
     if not clean:
         return False
-    if clean in VOICE_CLONE_PRESETS:
+    if clean in ("joker_clone", "joker_clone_intense"):
         return True
     if clean.startswith(("custom_clone_", "clone:")):
         return True
@@ -380,7 +398,13 @@ class VoiceCloneEngine:
         if not ref_path or not ref_path.exists():
             raise RuntimeError(f"Cloned voice reference file missing: {ref_path}")
 
-        clean_text = (text or "").strip()
+        # Preserve native Chatterbox-Turbo paralinguistic cues ([sigh], [gasp], [chuckle]) cleanly
+        # while stripping them from captions, word timings, and non-turbo models.
+        _PARA_RE = re.compile(r"\[(?:sigh|sighs|gasp|chuckle|cough|groan)\]", re.IGNORECASE)
+        raw_input_text = (text or "").strip()
+        if not raw_input_text:
+            raise ValueError("Cannot synthesize empty narration text.")
+        clean_text = re.sub(r"\s{2,}", " ", _PARA_RE.sub(" ", raw_input_text)).strip()
         if not clean_text:
             raise ValueError("Cannot synthesize empty narration text.")
 
@@ -396,13 +420,35 @@ class VoiceCloneEngine:
         # Mood-aware exaggeration / pace mapping from dynamic_director
         style_low = (style or "").lower()
         exaggeration = float(spec.get("exaggeration", 0.50))
+        is_sigh_mood = "[sigh" in raw_input_text.lower() or "sigh" in style_low or "vulnerable" in style_low or "sad" in style_low
         if any(k in style_low for k in ("whisper", "soft", "hushed", "quiet", "intimate")):
-            exaggeration = 0.32
+            exaggeration = 0.28
+        elif is_sigh_mood:
+            exaggeration = 0.34
+        elif "calm" in style_low or "brooding" in style_low:
+            exaggeration = min(exaggeration, 0.44)
         elif any(k in style_low for k in ("commanding", "forceful", "sharp", "punch", "intense")):
             exaggeration = max(exaggeration, 0.72)
 
         speed_mult = _parse_rate_multiplier(rate)
+        pitch_hz = 0
+        if pitch:
+            pm = re.search(r"([+-]?\d+)", str(pitch))
+            if pm:
+                pitch_hz = max(-10, min(10, int(pm.group(1))))
+
+        # Normalize inline cue token syntax cleanly for Chatterbox-Turbo ([sighs] -> [sigh])
+        turbo_text = re.sub(r"\[sighs\]", "[sigh]", raw_input_text, flags=re.IGNORECASE)
+        if is_sigh_mood and not is_hindi and "[sigh]" not in turbo_text.lower():
+            turbo_text = f"[sigh] {clean_text}"
+
         chunks = _split_speech_chunks(clean_text, max_chars=230)
+        turbo_chunks = _split_speech_chunks(turbo_text, max_chars=240) if not is_hindi else chunks
+        if len(turbo_chunks) != len(chunks):
+            turbo_chunks = chunks
+            if is_sigh_mood and not is_hindi and "[sigh]" not in turbo_chunks[0].lower():
+                turbo_chunks[0] = f"[sigh] {turbo_chunks[0]}"
+
         print_info(
             f"🃏 Synthesizing Cloned Voice '{spec['id']}' ({'Hindi' if is_hindi else 'English'}, "
             f"{len(chunks)} chunk(s), exag={exaggeration:.2f})..."
@@ -422,6 +468,7 @@ class VoiceCloneEngine:
             use_expressive_en = exaggeration >= 0.60
 
             for idx, chunk_text in enumerate(chunks):
+                turbo_chunk = turbo_chunks[idx] if idx < len(turbo_chunks) else chunk_text
                 raw_dl = temp_dir / f"chunk_{idx:02d}_raw.wav"
                 norm_wav = temp_dir / f"chunk_{idx:02d}_norm.wav"
                 ok = False
@@ -445,9 +492,9 @@ class VoiceCloneEngine:
                     except Exception as e:
                         last_err = e
                 else:
-                    # Try primary English cloner (Expressive Chatterbox for dramatic intensity, Turbo for fast default)
+                    # Try primary English cloner (Expressive Chatterbox for dramatic intensity, Turbo for sighs/whispers/calm)
                     order = (
-                        ("expressive", "turbo") if use_expressive_en else ("turbo", "expressive")
+                        ("expressive", "turbo") if (use_expressive_en and not is_sigh_mood) else ("turbo", "expressive")
                     )
                     for mode in order:
                         try:
@@ -455,7 +502,7 @@ class VoiceCloneEngine:
                                 if client_en_turbo is None:
                                     client_en_turbo = Client("ResembleAI/chatterbox-turbo-demo", token=self.hf_token, verbose=False)
                                 res = client_en_turbo.predict(
-                                    text=chunk_text,
+                                    text=turbo_chunk,
                                     audio_prompt_path=handle_file(str(ref_path)),
                                     temperature=float(spec.get("temperature", 0.72)),
                                     seed_num=42 + idx,
@@ -489,11 +536,17 @@ class VoiceCloneEngine:
                     raise RuntimeError(f"Cloned voice synthesis failed on chunk {idx + 1}: {last_err}")
 
                 af_parts = ["highpass=f=60"]
-                if abs(speed_mult - 1.0) > 0.02:
+                # Subtle organic pitch inflection for whispers/sighs/peaks without losing speaker identity
+                if abs(pitch_hz) >= 1:
+                    pitch_factor = max(0.95, min(1.05, 1.0 + (pitch_hz * 0.004)))
+                    inv_tempo = speed_mult / pitch_factor
+                    af_parts.append(f"asetrate=48000*{pitch_factor:.4f},aresample=48000,atempo={inv_tempo:.3f}")
+                elif abs(speed_mult - 1.0) > 0.02:
                     af_parts.append(f"atempo={speed_mult:.3f}")
                 subprocess.run(
                     [
                         ffmpeg_exe, "-y", "-i", str(raw_dl),
+                        "-ar", "48000", "-ac", "2",
                         "-af", ",".join(af_parts),
                         "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
                         str(norm_wav),
